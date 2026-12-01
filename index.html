@@ -1496,7 +1496,7 @@ function renderLineChart() {
     })));
   }
 
-  // 纵轴自适应最低值：最高固定 100，五个间隔
+  // 纵轴自适应最低值：最高固定 100，五个间隔；三个 tab 各自独立计算
   let yMin = 0, yInterval = 20;
   {
     let dataMin = Infinity;
@@ -1504,14 +1504,11 @@ function renderLineChart() {
       if (v !== null && v !== undefined && !isNaN(v) && v < dataMin) dataMin = v;
     }));
     if (dataMin !== Infinity && dataMin < 100) {
-      // 数据最低值下留一点余量，取能覆盖的最小「漂亮」间隔
-      const target = dataMin - Math.max(0.5, dataMin * 0.01);
-      const cands = [0.5, 1, 2, 5, 10, 20];
-      let c = cands[cands.length - 1];
-      for (const cc of cands) {
-        if (100 - 5 * cc <= target) { c = cc; break; }
-      }
-      yMin = 100 - 5 * c;
+      // 间隔 = (100 - 最低值) 取整后 / 5；结果偏大时再退一档，确保最低值可见
+      let c = Math.ceil((100 - dataMin) / 5);
+      if (c < 1) c = 1;
+      if (100 - 5 * c > dataMin) c += 1;
+      yMin = Math.max(0, 100 - 5 * c);
       yInterval = c;
     }
   }
