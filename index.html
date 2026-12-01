@@ -653,7 +653,7 @@ function mzcWeekDeltaArr(axis, cmpDayKey) {
     }
     const lab = p2.closing
       ? `次日${p(p2.dt.getHours())}:${p(p2.dt.getMinutes())}`
-      : `${p(p2.dt.getHours())}:${p(p2.dt.getMinutes())}`;
+      : `${p(p2.dt.getHours())}:26`;
     const v = deltaDimWeek === "综合得分" ? weekScoreVal(p2.r) : parseFloat(p2.r[deltaDimWeek]);
     if (!isNaN(v)) byLab.set(lab, v);
   }
@@ -1743,21 +1743,29 @@ function deltaWeekSeries() {
     return hourly;
   }
 
-  const slotIdx = new Map(), axis = [], labels = [];
+  // 固定时间轴：每日 00:26 → 次日 00:16，每小时一个点（所有日期共用，顺序不变）
+  const axis = [], labels = [];
+  for (let h = 0; h <= 23; h++) {
+    axis.push(`${p2(h)}:26`);
+    labels.push(`${p2(h)}:26`);
+  }
+  axis.push("次日00:16");
+  labels.push("次日00:16");
+  const slotIdx = new Map(axis.map((lab, i) => [lab, i]));
+
   const raw = allKeys.map(k => ({ key: k, pts: curveOfDay(k) }));
-  const labOf = p => p.closing
+  // 点位按小时归到标准轴（如 :36 采样点也归到该小时的 :26 位），收尾点对应 次日00:16
+  const slotOf = p => p.closing
     ? `次日${p2(p.dt.getHours())}:${p2(p.dt.getMinutes())}`
-    : `${p2(p.dt.getHours())}:${p2(p.dt.getMinutes())}`;
-  raw.forEach(({ pts }) => pts.forEach(p => {
-    const lab = labOf(p);
-    if (!slotIdx.has(lab)) { slotIdx.set(lab, axis.length); axis.push(lab); labels.push(lab); }
-  }));
+    : `${p2(p.dt.getHours())}:26`;
 
   const curves = raw.map(({ key, pts }) => {
     const vals = new Array(axis.length).fill(null);
     pts.forEach(p => {
+      const idx = slotIdx.get(slotOf(p));
+      if (idx === undefined) return;
       const v = deltaDimWeek === "综合得分" ? weekScoreVal(p.r) : parseFloat(p.r[deltaDimWeek]);
-      if (!isNaN(v)) vals[slotIdx.get(labOf(p))] = v;
+      if (!isNaN(v)) vals[idx] = v;
     });
     return { key, arr: hourDiffArr(vals, deltaDimWeek === "综合得分" ? 5 : 2) };
   });
