@@ -1874,7 +1874,7 @@ function setupDdl(id, onChange) {
     });
   });
 }
-(function () {
+function buildDimsWeekOptions() {
   const ddl = document.getElementById("dimsWeekDdl");
   if (!ddl) return;
   const list = ddl.querySelector(".mode-ddl-list");
@@ -1884,18 +1884,23 @@ function setupDdl(id, onChange) {
   monday.setDate(monday.getDate() + (day === 0 ? -6 : 1 - day));
   monday.setHours(0, 0, 0, 0);
 
-  // 2026-11-16 所在的周（周一）作为最早可选周
-  const EARLIEST = new Date(2026, 10, 16); // 2026-11-16
-  const eDay = EARLIEST.getDay();
-  EARLIEST.setDate(EARLIEST.getDate() + (eDay === 0 ? -6 : 1 - eDay));
-  EARLIEST.setHours(0, 0, 0, 0);
+  // 以 daily 数据的最早日期所在周的周一为最早可选周；无数据时回退 2026-11-16
+  let earliest = null;
+  for (const r of dailyRows) {
+    const dt = parseTime(r["时间"]);
+    if (dt && (!earliest || dt < earliest)) earliest = dt;
+  }
+  if (!earliest) earliest = new Date(2026, 10, 16); // 2026-11-16
+  const eDay = earliest.getDay();
+  earliest.setDate(earliest.getDate() + (eDay === 0 ? -6 : 1 - eDay));
+  earliest.setHours(0, 0, 0, 0);
 
-  // 从当前周往前推，直到不早于 EARLIEST
+  // 从当前周往前推，直到不早于 earliest
   const opts = [];
   for (let o = 0; ; o--) {
     const d0 = new Date(monday);
     d0.setDate(d0.getDate() + o * 7);
-    if (d0 < EARLIEST) break;
+    if (d0 < earliest) break;
     const d1 = new Date(d0);
     d1.setDate(d1.getDate() + 6);
     opts.push({ value: String(o), label: `${shortDate(dateKey(d0))}-${shortDate(dateKey(d1))}` });
@@ -1904,14 +1909,19 @@ function setupDdl(id, onChange) {
   list.innerHTML = opts.map((opt, i) =>
     `<div class="mode-ddl-opt${i === 0 ? " selected" : ""}" data-value="${opt.value}">${opt.label}</div>`
   ).join("");
-  ddl.dataset.value = opts[0].value;
-  ddl.querySelector(".mode-ddl-text").textContent = opts[0].label;
+  // 保留当前选择；若已不在可选范围内则回到本周
+  const keep = opts.find(o => o.value === String(ddl.dataset.value || "0"));
+  const sel = keep || opts[0];
+  ddl.dataset.value = sel.value;
+  ddl.querySelector(".mode-ddl-text").textContent = sel.label;
   ddl._weekOpts = opts;
+  if (!keep) dimsWeekOffset = parseInt(sel.value, 10) || 0;
 
   // 周数变多，下拉列表加最大高度 + 滚动
   list.style.maxHeight = "260px";
   list.style.overflowY = "auto";
-})();
+}
+buildDimsWeekOptions();
 setupDdl("dimsWeekDdl", val => {
   dimsWeekOffset = parseInt(val, 10) || 0;
   renderDimsTable();
@@ -2024,6 +2034,7 @@ async function load() {
   document.getElementById("update-time").textContent =
     all.length ? `最近更新：${fmtTime(all[0])}` : "暂无数据";
 
+  buildDimsWeekOptions();
   renderHeadlineDeltas();
   renderTable();
   renderDimsTable();
