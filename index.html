@@ -473,6 +473,9 @@ const DAILY_CSV = "daily.csv";
 const WEEKLY_CSV = "weekly.csv";
 const WEIBO_CSV = "weibo_trend.csv";
 const HOURLY_CSV = "combined_06.csv";
+const MZC_DAILY_CSV = "mzc_daily.csv";
+const MZC_WEEKLY_CSV = "mzc_weekly.csv";
+const MZC_CMP_COLOR_RATIO = 0.55;
 const WEIBO_FIELDS = ["阅读量", "讨论量", "互动量", "原创量"];
 const METRICS = ["综合得分", "播放热度", "畅销度", "推荐度"];
 const LINE_FIELDS = [
@@ -509,13 +512,157 @@ function earliestDateKey() {
 }
 function earliestWeekMonday() {
   const e = computeDataEarliest();
-  const d = e.getDay();
-  e.setDate(e.getDate() + (d === 0 ? -6 : 1 - d));
+  const e2 = e.getDay();
+  e.setDate(e.getDate() + (e2 === 0 ? -6 : 1 - e2));
   e.setHours(0, 0, 0, 0);
   return e;
 }
 
+// —— mzc 对比数据：时间对不上，按「天数偏移 + 同一时段」对齐 ——
+// 例：本数据最早为 31 号 10:26，则 31 号 10:26 ↔ mzc 最早日期的 10:26，次日同理
+function keyToDate(k) {
+  const [y, m, d] = k.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+function dayIndexOf(key, baseKey) {
+  return Math.round((keyToDate(key) - keyToDate(baseKey)) / 86400000);
+}
+function dayIndexShift(key, n) {
+  const d = keyToDate(key);
+  return dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+}
+function earliestDayKey(rows) {
+  let best = null;
+  for (const r of rows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = dateKey(dt);
+    if (!best || k < best) best = k;
+  }
+  return best;
+}
+// 与 dailySeries 同口径的 businessDay → 时段 Map（00:16 收口 + 06:06 起的整点/时段点）
+function dailySlotMaps(rows) {
+  const p = n => String(n).padStart(2, "0");
+  const groups = new Map();
+  for (const r of rows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = businessDay(dt);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ dt, r });
+  }
+  const maps = new Map();
+  for (const [k, list] of groups) {
+    const slots = new Map();
+    list
+      .filter(x => {
+        const h = x.dt.getHours(), m = x.dt.getMinutes();
+        return (h === 0 && m === 16) || h * 60 + m >= 6 * 60 + 6;
+      })
+      .sort((a, b) => a.dt - b.dt)
+      .forEach(({ dt, r }) => {
+        const slot = `${p(dt.getHours())}:${p(dt.getMinutes())}`;
+        if (!slots.has(slot)) slots.set(slot, r);
+      });
+    maps.set(k, slots);
+  }
+  return maps;
+}
+let mzcDailySlotMapCache = null;
+function getMzcDailySlots() {
+  if (!mzcDailySlotMapCache) mzcDailySlotMapCache = dailySlotMaps(mzcDailyRows);
+  return mzcDailySlotMapCache;
+}
+// 指定日期 + 时段标签序列 → mzc 对比数据（METRICS 各一维数组）；无对应数据时值为 null
+function mzcDailyCmpData(dayKey, slotLabels) {
+  if (!mzcDailyRows.length || !dayKey || !slotLabels) return null;
+  const mzcMaps = getMzcDailySlots();
+  const baseM = [...mzcMaps.keys()].sort()[0];
+  const baseK = earliestDayKey(dailyRows);
+  if (!baseM || !baseK) return null;
+  const target = dayIndexShift(baseM, dayIndexOf(dayKey, baseK));
+  const slots = mzcMaps.get(target);
+  const out = {};
+  for (const m of METRICS) {
+    out[m] = slotLabels.map(lab => {
+      const r = slots ? slots.get(lab) : null;
+      if (!r) return null;
+      const v = parseFloat(r[m]);
+      return isNaN(v) ? null : v;
+    });
+  }
+  return out;
+}
+// 周榜：mzc 对比周（周一）= mzc 最早周 + 相对周偏移
+function mondayOfRows(rows) {
+  let best = null;
+  for (const r of rows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const d = new Date(dt);
+    const day = d.getDay();
+    d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+    d.setHours(0, 0, 0, 0);
+    if (!best || d < best) best = d;
+  }
+  return best;
+}
+function mzcWeekCmpMonday(selMonday) {
+  const baseK = mondayOfRows(weeklyRows);
+  const baseM = mondayOfRows(mzcWeeklyRows);
+  if (!baseK || !baseM || !selMonday) return null;
+  const offW = Math.round((keyToDate(dateKey(selMonday)) - baseK) / (7 * 86400000));
+  return new Date(baseM.getTime() + offW * 7 * 86400000);
+}
+// 周榜增幅：mzc 对比曲线（与 deltaWeekSeries 同口径，映射到主图 axis 上）
+function mzcWeekDeltaArr(axis, cmpDayKey) {
+  if (!mzcWeeklyRows.length || !axis || !axis.length || !cmpDayKey) return null;
+  const groups = new Map(), closePool = new Map();
+  for (const r of mzcWeeklyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = dateKey(dt);
+    if (dt.getHours() * 60 + dt.getMinutes() <= 16) {
+      if (!closePool.has(k)) closePool.set(k, []);
+      closePool.get(k).push({ dt, r });
+    } else {
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ dt, r });
+    }
+  }
+  const allKeys = [...groups.keys()].sort();
+  if (!allKeys.length) return null;
+  const target = dayIndexShift(allKeys[0], dayIndexOf(cmpDayKey, earliestDayKey(weeklyRows)));
+  const p = n => String(n).padStart(2, "0");
+  const pts = (groups.get(target) || []).slice().sort((a, b) => a.dt - b.dt);
+  const [y, mo, d] = target.split("-").map(Number);
+  const pool = closePool.get(dateKey(new Date(y, mo - 1, d + 1))) || [];
+  let closePt = null;
+  for (const { dt, r } of pool) {
+    if (!closePt || dt > closePt.dt) closePt = { dt, r };
+  }
+  if (closePt) pts.push({ dt: closePt.dt, r: closePt.r, closing: true });
+  const byLab = new Map();
+  let lastHour = -1;
+  for (const p2 of pts) {
+    if (!p2.closing) {
+      const h = p2.dt.getHours();
+      if (h === lastHour) continue;
+      lastHour = h;
+    }
+    const lab = p2.closing
+      ? `次日${p(p2.dt.getHours())}:${p(p2.dt.getMinutes())}`
+      : `${p(p2.dt.getHours())}:${p(p2.dt.getMinutes())}`;
+    const v = deltaDimWeek === "综合得分" ? weekScoreVal(p2.r) : parseFloat(p2.r[deltaDimWeek]);
+    if (!isNaN(v)) byLab.set(lab, v);
+  }
+  const vals = axis.map(lab => byLab.has(lab) ? byLab.get(lab) : null);
+  return hourDiffArr(vals, deltaDimWeek === "综合得分" ? 5 : 2);
+}
+
 let dailyRows = [], weeklyRows = [], weiboRows = [], hourlyRows = [];
+let mzcDailyRows = [], mzcWeeklyRows = [];
 let lineTab = "daily";
 let lineSelDay = null;           // 分数趋势·日榜查看日期（默认今日）
 let lineSelWeekOffset = 0;       // 分数趋势·周榜查看周偏移（默认本周）
@@ -1038,8 +1185,9 @@ function dailySeries() {
   };
 }
 
-function buildWeeklyCurve(monday) {
-  const list = weeklyRows
+function buildWeeklyCurve(monday, rows) {
+  const srcRows = rows || weeklyRows;
+  const list = srcRows
     .map(r => ({ dt: parseTime(r["时间"]), r }))
     .filter(x => x.dt && x.dt >= monday && x.dt < new Date(monday.getTime() + 7 * 86400000))
     .sort((a, b) => a.dt - b.dt);
@@ -1076,7 +1224,7 @@ function buildWeeklyCurve(monday) {
   // 收尾点：下周一 00:16（本周期结束），默认追加；无数据时值为空
   const closeKey = dateKey(new Date(monday.getTime() + 7 * 86400000));
   let closePt = null;
-  for (const { dt, r } of weeklyRows.map(r => ({ dt: parseTime(r["时间"]), r }))) {
+  for (const { dt, r } of srcRows.map(r => ({ dt: parseTime(r["时间"]), r }))) {
     if (!dt) continue;
     if (dateKey(dt) !== closeKey) continue;
     if (dt.getHours() !== 0 || dt.getMinutes() !== 16) continue;
@@ -1117,6 +1265,7 @@ function weeklySeries() {
     axisLabels: cur.axisLabels,
     data: cur.data,
     curWeekLabel: weekRangeLabel(selMonday),
+    selMondayKey: dateKey(selMonday),
     last: cur.list.length ? cur.list[cur.list.length - 1] : null
   };
 }
@@ -1198,27 +1347,32 @@ function renderLineChart() {
     selLabel = series.curWeekLabel || "本周";
   }
 
+  // mzc 对比曲线：按「天数偏移 + 同一时段」对齐（日榜对 mzc_daily，周榜对 mzc_weekly）
+  let cmpArrs = null;
+  if (lineTab === "daily") {
+    cmpArrs = mzcDailyCmpData(lineSelDay, series.labels);
+  } else {
+    const mzcMon = mzcWeekCmpMonday(keyToDate(series.selMondayKey));
+    cmpArrs = mzcMon ? buildWeeklyCurve(mzcMon, mzcWeeklyRows).data : null;
+  }
+
   // 层级：总分(5) > 其他指标(4)
   const zCur = f => (f.key === "综合得分" ? 5 : 4);
 
-  if (lineTab === "daily") {
-    // 日榜图例：彩色圆点 + 名称
-    legendEl.innerHTML = LINE_FIELDS.map(f =>
-      `<span class="item"><span class="dot" style="background:${f.color}"></span>${f.label}</span>`
-    ).join("");
-  } else {
-    // 周榜图例：同日榜
-    legendEl.innerHTML = LINE_FIELDS.map(f =>
-      `<span class="item"><span class="dot" style="background:${f.color}"></span>${f.label}</span>`
-    ).join("");
-  }
+  // 图例：主曲线彩色圆点 + mzc 对比曲线浅色圆点
+  legendEl.innerHTML = LINE_FIELDS.map(f =>
+    `<span class="item"><span class="dot" style="background:${f.color}"></span>${f.label}</span>`
+  ).join("")
+    + (cmpArrs ? LINE_FIELDS.map(f =>
+      `<span class="item"><span class="dot" style="background:${mixColor(f.color, MZC_CMP_COLOR_RATIO)}"></span>mzc·${f.label}</span>`
+    ).join("") : "");
 
   const titleEl = document.getElementById("lineTitle");
   titleEl.textContent = lineTab === "daily" ? "分数趋势 · 日榜" : "分数趋势 · 周榜";
 
   if (!chartLine) chartLine = echarts.init(document.getElementById("chartLine"));
 
-  // 单曲线：只显示当前选中的日期/周
+  // 主曲线：只显示当前选中的日期/周；mzc 对比曲线浅色虚线
   seriesOpt = LINE_FIELDS.map(f => ({
     name: f.label,
     type: "line",
@@ -1232,6 +1386,21 @@ function renderLineChart() {
     lineStyle: { width: 2, color: f.color },
     emphasis: { focus: "series" }
   }));
+  if (cmpArrs) {
+    seriesOpt = seriesOpt.concat(LINE_FIELDS.map(f => ({
+      name: `mzc·${f.label}`,
+      type: "line",
+      data: cmpArrs[f.key],
+      smooth: false,
+      symbol: "circle",
+      symbolSize: 3,
+      connectNulls: false,
+      z: 3,
+      itemStyle: { color: mixColor(f.color, MZC_CMP_COLOR_RATIO) },
+      lineStyle: { width: 2, color: mixColor(f.color, MZC_CMP_COLOR_RATIO), type: "dashed" },
+      emphasis: { focus: "series" }
+    })));
+  }
 
   // 纵轴固定 0~100（日榜/周榜同）
   let yMin = 0, yMax = 100;
@@ -1247,10 +1416,11 @@ function renderLineChart() {
         const label = series.labels[i];
         let html = `<div style="font-weight:bold;margin-bottom:6px;font-size:12px;padding:0 10px;">${label}</div>`;
 
-        // 只显示当前选中的数据：单行“值 / 涨幅”
+        // 当前行 = 选中的数据；追加 mzc 对比行（值 / 涨幅）
         const dayCols = [
           { label: selLabel, arr: selArrs, isCur: true }
         ];
+        if (cmpArrs) dayCols.push({ label: "mzc", arr: cmpArrs, isCur: false });
 
         const deltaFor = (arr, idx) => {
           const cur = arr[idx];
@@ -1407,10 +1577,16 @@ function renderDeltaChart() {
     selLabel = selDay ? shortDate(selDay.key) : "";
   }
 
+  // mzc 对比：同维度增幅曲线（mzc_daily 按天数偏移对齐）
+  const cmpBase = mzcDailyCmpData(deltaCompareKey, series.labels);
+  const cmpArr = cmpBase ? hourDiffArr(cmpBase[deltaDim]) : null;
+  const cmpColor = mixColor(color, MZC_CMP_COLOR_RATIO);
+
   if (legendEl) {
-    legendEl.innerHTML = selLabel
+    legendEl.innerHTML = (selLabel
       ? `<span class="item"><span class="dot" style="background:${color}"></span>${selLabel}</span>`
-      : "";
+      : "")
+      + (cmpArr ? `<span class="item"><span class="dot" style="background:${cmpColor}"></span>mzc 同期</span>` : "");
   }
 
   if (!chartDelta) chartDelta = echarts.init(document.getElementById("chartDelta"));
@@ -1427,9 +1603,23 @@ function renderDeltaChart() {
     lineStyle: { width: 2, color: color },
     emphasis: { focus: "series" }
   }];
+  if (cmpArr) {
+    seriesOpt.push({
+      name: "mzc 同期",
+      type: "line",
+      data: cmpArr,
+      smooth: false,
+      symbol: "circle",
+      symbolSize: 3,
+      connectNulls: false,
+      itemStyle: { color: cmpColor },
+      lineStyle: { width: 2, color: cmpColor, type: "dashed" },
+      emphasis: { focus: "series" }
+    });
+  }
 
-  // 纵轴按所选日期的最大增幅定轴，切日期随数据变化
-  const yAxisCfg = deltaYAxis([selArr || []]);
+  // 纵轴按所选日期的最大增幅定轴，切日期随数据变化（含对比曲线）
+  const yAxisCfg = deltaYAxis([selArr || [], cmpArr || []]);
 
   chartDelta.setOption({
     tooltip: {
@@ -1607,10 +1797,15 @@ function renderDeltaWeekChart() {
     if (deltaWeekCompareKey) input.value = deltaWeekCompareKey;
   }
 
+  // mzc 对比：mzc_weekly 按天数偏移对齐的增幅曲线
+  const cmpArr = mzcWeekDeltaArr(series.axis, deltaWeekCompareKey);
+  const cmpColor = mixColor(color, MZC_CMP_COLOR_RATIO);
+
   if (legendEl) {
-    legendEl.innerHTML = selLabel
+    legendEl.innerHTML = (selLabel
       ? `<span class="item"><span class="dot" style="background:${color}"></span>${selLabel}</span>`
-      : "";
+      : "")
+      + (cmpArr ? `<span class="item"><span class="dot" style="background:${cmpColor}"></span>mzc 同期</span>` : "");
   }
 
   if (!chartDeltaWeek) chartDeltaWeek = echarts.init(document.getElementById("chartDeltaWeek"));
@@ -1627,9 +1822,23 @@ function renderDeltaWeekChart() {
     lineStyle: { width: 2, color: color },
     emphasis: { focus: "series" }
   }];
+  if (cmpArr) {
+    seriesOpt.push({
+      name: "mzc 同期",
+      type: "line",
+      data: cmpArr,
+      smooth: false,
+      symbol: "circle",
+      symbolSize: 3,
+      connectNulls: true,
+      itemStyle: { color: cmpColor },
+      lineStyle: { width: 2, color: cmpColor, type: "dashed" },
+      emphasis: { focus: "series" }
+    });
+  }
 
-  // 纵轴按所选日期的最大增幅定轴，随 tab（指标）自适应
-  const yAxisCfg = deltaYAxis([selCurve ? selCurve.arr : []]);
+  // 纵轴按所选日期的最大增幅定轴，随 tab（指标）自适应（含对比曲线）
+  const yAxisCfg = deltaYAxis([selCurve ? selCurve.arr : [], cmpArr || []]);
 
   chartDeltaWeek.setOption({
     tooltip: {
@@ -2041,16 +2250,18 @@ document.querySelectorAll(".export-btn").forEach(btn => {
 });
 
 async function load() {
-  const [d, w, wb, h] = await Promise.all([
-    fetch(DAILY_CSV).then(r => r.text()).catch(() => ""),
-    fetch(WEEKLY_CSV).then(r => r.text()).catch(() => ""),
-    fetch(WEIBO_CSV).then(r => r.text()).catch(() => ""),
-    fetch(HOURLY_CSV).then(r => r.text()).catch(() => "")
+  // 文件缺失（404 等）时返回空串，避免把错误页当数据解析
+  const getText = u => fetch(u).then(r => r.ok ? r.text() : "").catch(() => "");
+  const [d, w, wb, h, md, mw] = await Promise.all([
+    getText(DAILY_CSV), getText(WEEKLY_CSV), getText(WEIBO_CSV),
+    getText(HOURLY_CSV), getText(MZC_DAILY_CSV), getText(MZC_WEEKLY_CSV)
   ]);
   dailyRows = d ? parseCSV(d) : [];
   weeklyRows = w ? parseCSV(w) : [];
   weiboRows = wb ? parseCSV(wb) : [];
   hourlyRows = h ? parseCSV(h) : [];
+  mzcDailyRows = md ? parseCSV(md) : [];
+  mzcWeeklyRows = mw ? parseCSV(mw) : [];
 
   const all = [...dailyRows, ...weeklyRows, ...weiboRows, ...hourlyRows]
     .map(r => parseTime(r["时间"]))
