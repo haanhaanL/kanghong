@@ -490,7 +490,30 @@ const TABLE_FIELDS = [
 const DELTA_DIMS = ["播放热度", "畅销度", "推荐度"];
 const DELTA_COLORS = { "播放热度": "#7c3aed", "畅销度": "#f97316", "推荐度": "#00c853", "综合得分": "#ea3690" };
 const DELTA_YEST_COLORS = { "播放热度": "#d6befe", "畅销度": "#ffcaa5", "推荐度": "#91eeb8", "综合得分": "#ff9dce" };
-const EARLIEST_DATE_KEY = "2026-11-16";
+let EARLIEST_DATE_KEY = "2026-11-16";
+// 从 daily/weekly 数据中取最早日期；无数据时回退当天日期
+function computeDataEarliest() {
+  let earliest = null;
+  for (const r of [...dailyRows, ...weeklyRows]) {
+    const dt = parseTime(r["时间"]);
+    if (dt && (!earliest || dt < earliest)) earliest = dt;
+  }
+  if (!earliest) {
+    earliest = new Date();
+    earliest.setHours(0, 0, 0, 0);
+  }
+  return earliest;
+}
+function earliestDateKey() {
+  return dateKey(computeDataEarliest());
+}
+function earliestWeekMonday() {
+  const e = computeDataEarliest();
+  const d = e.getDay();
+  e.setDate(e.getDate() + (d === 0 ? -6 : 1 - d));
+  e.setHours(0, 0, 0, 0);
+  return e;
+}
 
 let dailyRows = [], weeklyRows = [], weiboRows = [], hourlyRows = [];
 let lineTab = "daily";
@@ -1082,14 +1105,11 @@ function weeklySeries() {
   const diff = day === 0 ? -6 : 1 - day;
   monday.setDate(monday.getDate() + diff);
   monday.setHours(0, 0, 0, 0);
-  // 显示周：不早于 2026-11-16 所在周
+  // 显示周：不早于数据最早日期所在周
   const selMonday = new Date(monday);
   selMonday.setDate(selMonday.getDate() + lineSelWeekOffset * 7);
   selMonday.setHours(0, 0, 0, 0);
-  const e = new Date(2026, 10, 16);
-  const eDay = e.getDay();
-  e.setDate(e.getDate() + (eDay === 0 ? -6 : 1 - eDay));
-  e.setHours(0, 0, 0, 0);
+  const e = earliestWeekMonday();
   if (selMonday < e) selMonday.setTime(e.getTime());
   const cur = buildWeeklyCurve(selMonday);
   return {
@@ -1684,8 +1704,8 @@ document.querySelectorAll('.range-tabs[data-chart="lineRange"] .range-btn').forE
     renderLineChart();
   });
 })();
-// 分数趋势·周榜查看周下拉：本周常显，最早回看至 2026-11-16 所在周
-(function () {
+// 分数趋势·周榜查看周下拉：本周常显，最早回看至 daily/weekly 最早日期所在周
+function buildLineWeekOptions() {
   const ddl = document.getElementById("lineWeekDdl");
   if (!ddl) return;
   const list = ddl.querySelector(".mode-ddl-list");
@@ -1693,10 +1713,7 @@ document.querySelectorAll('.range-tabs[data-chart="lineRange"] .range-btn').forE
   const monday = new Date();
   monday.setDate(monday.getDate() + (d === 0 ? -6 : 1 - d));
   monday.setHours(0, 0, 0, 0);
-  const e = new Date(2026, 10, 16);
-  const eDay = e.getDay();
-  e.setDate(e.getDate() + (eDay === 0 ? -6 : 1 - eDay));
-  e.setHours(0, 0, 0, 0);
+  const e = earliestWeekMonday();
   const opts = [];
   for (let o = 0; ; o--) {
     const d0 = new Date(monday);
@@ -1709,11 +1726,16 @@ document.querySelectorAll('.range-tabs[data-chart="lineRange"] .range-btn').forE
   ).join("");
   list.style.maxHeight = "260px";
   list.style.overflowY = "auto";
-  if (opts.length) {
-    ddl.dataset.value = opts[0].value;
-    ddl.querySelector(".mode-ddl-text").textContent = opts[0].label;
+  // 保留当前选择；若已不在可选范围内则回到本周
+  const keep = opts.find(o => o.value === String(ddl.dataset.value || "0"));
+  const sel = keep || opts[0];
+  if (sel) {
+    ddl.dataset.value = sel.value;
+    ddl.querySelector(".mode-ddl-text").textContent = sel.label;
+    if (!keep) lineSelWeekOffset = parseInt(sel.value, 10) || 0;
   }
-})();
+}
+buildLineWeekOptions();
 setupDdl("lineWeekDdl", val => {
   const v = parseInt(val, 10);
   if (!isNaN(v) && v <= 0) lineSelWeekOffset = v;
@@ -1884,13 +1906,16 @@ function buildDimsWeekOptions() {
   monday.setDate(monday.getDate() + (day === 0 ? -6 : 1 - day));
   monday.setHours(0, 0, 0, 0);
 
-  // 以 daily 数据的最早日期所在周的周一为最早可选周；无数据时回退 2026-11-16
+  // 以 daily 数据的最早日期所在周的周一为最早可选周；无数据时回退当天日期
   let earliest = null;
   for (const r of dailyRows) {
     const dt = parseTime(r["时间"]);
     if (dt && (!earliest || dt < earliest)) earliest = dt;
   }
-  if (!earliest) earliest = new Date(2026, 10, 16); // 2026-11-16
+  if (!earliest) {
+    earliest = new Date();
+    earliest.setHours(0, 0, 0, 0);
+  }
   const eDay = earliest.getDay();
   earliest.setDate(earliest.getDate() + (eDay === 0 ? -6 : 1 - eDay));
   earliest.setHours(0, 0, 0, 0);
@@ -2034,7 +2059,11 @@ async function load() {
   document.getElementById("update-time").textContent =
     all.length ? `最近更新：${fmtTime(all[0])}` : "暂无数据";
 
+  // 最早可选日期/周随 daily/weekly 数据自适应
+  EARLIEST_DATE_KEY = earliestDateKey();
+  document.querySelectorAll('input.delta-date[type="date"]').forEach(i => { i.min = EARLIEST_DATE_KEY; });
   buildDimsWeekOptions();
+  buildLineWeekOptions();
   renderHeadlineDeltas();
   renderTable();
   renderDimsTable();
