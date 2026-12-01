@@ -1363,9 +1363,7 @@ function renderLineChart() {
   legendEl.innerHTML = LINE_FIELDS.map(f =>
     `<span class="item"><span class="dot" style="background:${f.color}"></span>${f.label}</span>`
   ).join("")
-    + (cmpArrs ? LINE_FIELDS.map(f =>
-      `<span class="item"><span class="dot" style="background:${MZC_CMP_COLORS[f.key]}"></span>mzc·${f.label}</span>`
-    ).join("") : "");
+    + (cmpArrs ? `<span class="item"><span class="dot" style="background:${MZC_CMP_COLORS["综合得分"]}"></span>mzc同期</span>` : "");
 
   const titleEl = document.getElementById("lineTitle");
   titleEl.textContent = lineTab === "daily" ? "分数趋势 · 日榜" : "分数趋势 · 周榜";
@@ -1397,7 +1395,7 @@ function renderLineChart() {
       connectNulls: false,
       z: 3,
       itemStyle: { color: MZC_CMP_COLORS[f.key] },
-      lineStyle: { width: 2, color: MZC_CMP_COLORS[f.key] },
+      lineStyle: { width: 1, color: MZC_CMP_COLORS[f.key] },
       emphasis: { focus: "series" }
     })));
   }
@@ -1613,7 +1611,7 @@ function renderDeltaChart() {
       symbolSize: 3,
       connectNulls: false,
       itemStyle: { color: cmpColor },
-      lineStyle: { width: 2, color: cmpColor },
+      lineStyle: { width: 1, color: cmpColor },
       emphasis: { focus: "series" }
     });
   }
@@ -1832,7 +1830,7 @@ function renderDeltaWeekChart() {
       symbolSize: 3,
       connectNulls: true,
       itemStyle: { color: cmpColor },
-      lineStyle: { width: 2, color: cmpColor },
+      lineStyle: { width: 1, color: cmpColor },
       emphasis: { focus: "series" }
     });
   }
