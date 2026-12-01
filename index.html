@@ -475,7 +475,7 @@ const WEIBO_CSV = "weibo_trend.csv";
 const HOURLY_CSV = "combined_06.csv";
 const MZC_DAILY_CSV = "mzc_daily.csv";
 const MZC_WEEKLY_CSV = "mzc_weekly.csv";
-const MZC_CMP_COLOR_RATIO = 0.55;
+const MZC_CMP_COLORS = { "播放热度": "#d6befe", "畅销度": "#ffcaa5", "推荐度": "#91eeb8", "综合得分": "#ff9dce" };
 const WEIBO_FIELDS = ["阅读量", "讨论量", "互动量", "原创量"];
 const METRICS = ["综合得分", "播放热度", "畅销度", "推荐度"];
 const LINE_FIELDS = [
@@ -1364,7 +1364,7 @@ function renderLineChart() {
     `<span class="item"><span class="dot" style="background:${f.color}"></span>${f.label}</span>`
   ).join("")
     + (cmpArrs ? LINE_FIELDS.map(f =>
-      `<span class="item"><span class="dot" style="background:${mixColor(f.color, MZC_CMP_COLOR_RATIO)}"></span>mzc·${f.label}</span>`
+      `<span class="item"><span class="dot" style="background:${MZC_CMP_COLORS[f.key]}"></span>mzc·${f.label}</span>`
     ).join("") : "");
 
   const titleEl = document.getElementById("lineTitle");
@@ -1396,8 +1396,8 @@ function renderLineChart() {
       symbolSize: 3,
       connectNulls: false,
       z: 3,
-      itemStyle: { color: mixColor(f.color, MZC_CMP_COLOR_RATIO) },
-      lineStyle: { width: 2, color: mixColor(f.color, MZC_CMP_COLOR_RATIO), type: "dashed" },
+      itemStyle: { color: MZC_CMP_COLORS[f.key] },
+      lineStyle: { width: 2, color: MZC_CMP_COLORS[f.key] },
       emphasis: { focus: "series" }
     })));
   }
@@ -1580,7 +1580,7 @@ function renderDeltaChart() {
   // mzc 对比：同维度增幅曲线（mzc_daily 按天数偏移对齐）
   const cmpBase = mzcDailyCmpData(deltaCompareKey, series.labels);
   const cmpArr = cmpBase ? hourDiffArr(cmpBase[deltaDim]) : null;
-  const cmpColor = mixColor(color, MZC_CMP_COLOR_RATIO);
+  const cmpColor = MZC_CMP_COLORS[deltaDim];
 
   if (legendEl) {
     legendEl.innerHTML = (selLabel
@@ -1613,7 +1613,7 @@ function renderDeltaChart() {
       symbolSize: 3,
       connectNulls: false,
       itemStyle: { color: cmpColor },
-      lineStyle: { width: 2, color: cmpColor, type: "dashed" },
+      lineStyle: { width: 2, color: cmpColor },
       emphasis: { focus: "series" }
     });
   }
@@ -1799,7 +1799,7 @@ function renderDeltaWeekChart() {
 
   // mzc 对比：mzc_weekly 按天数偏移对齐的增幅曲线
   const cmpArr = mzcWeekDeltaArr(series.axis, deltaWeekCompareKey);
-  const cmpColor = mixColor(color, MZC_CMP_COLOR_RATIO);
+  const cmpColor = MZC_CMP_COLORS[deltaDimWeek];
 
   if (legendEl) {
     legendEl.innerHTML = (selLabel
@@ -1832,7 +1832,7 @@ function renderDeltaWeekChart() {
       symbolSize: 3,
       connectNulls: true,
       itemStyle: { color: cmpColor },
-      lineStyle: { width: 2, color: cmpColor, type: "dashed" },
+      lineStyle: { width: 2, color: cmpColor },
       emphasis: { focus: "series" }
     });
   }
