@@ -1274,31 +1274,29 @@ function weeklySeries() {
   };
 }
 
-// 周榜有效日（存在 00:26 及以后的点位）；rows 可传 mzcWeeklyRows 供对比对齐
-// combined_06 的周榜行（每小时 :06 快照）；rows 可传 mzcCombinedRows 供对比对齐
-function combinedWeekRows(rows) {
-  return (rows || hourlyRows).filter(r => (r["榜单"] || "").trim() === "周榜");
-}
-function combinedWeekDayKeys(rows) {
+// 周榜每日有效日（存在 00:26 及以后的点位）；rows 可传 mzcWeeklyRows 供对比对齐
+function weekDayKeys(rows) {
+  const src = rows || weeklyRows;
   const set = new Set();
-  for (const r of combinedWeekRows(rows)) {
+  for (const r of src) {
     const dt = parseTime(r["时间"]);
-    if (dt) set.add(dateKey(dt));
+    if (dt && dt.getHours() * 60 + dt.getMinutes() > 16) set.add(dateKey(dt));
   }
   return [...set].sort();
 }
 
-// 周榜每日曲线：combined_06 周榜数据，窗口为所选日 00:06 → 次日 00:06，每小时取一个点，四项指标
-function combinedWeekDaySeries(dayKey, rows) {
-  const src = combinedWeekRows(rows);
+// 周榜每日曲线（weekly.csv）：窗口为所选日 00:26 → 次日 00:16，每小时取一个点（整点首个），四项指标
+// rows 可传 mzcWeeklyRows 供对比对齐
+function weekDaySeries(dayKey, rows) {
+  const src = rows || weeklyRows;
   const p = n => String(n).padStart(2, "0");
   const labels = [], axisLabels = [];
   for (let h = 0; h <= 23; h++) {
-    labels.push(`${p(h)}:06`);
-    axisLabels.push(`${p(h)}:06`);
+    labels.push(`${p(h)}:26`);
+    axisLabels.push(`${p(h)}:26`);
   }
-  labels.push("次日00:06");
-  axisLabels.push("次日00:06");
+  labels.push("次日00:16");
+  axisLabels.push("次日00:16");
   const data = { "综合得分": [], "播放热度": [], "畅销度": [], "推荐度": [] };
   for (const m of METRICS) {
     for (let i = 0; i < labels.length; i++) data[m].push(null);
@@ -1307,25 +1305,37 @@ function combinedWeekDaySeries(dayKey, rows) {
 
   const valOf = (r, m) => m === "综合得分" ? weekScoreVal(r) : (parseFloat(r[m]) || null);
 
-  // 当日的 :06 点位按小时取第一个
-  const pts = src.map(r => ({ dt: parseTime(r["时间"]), r }))
-    .filter(x => x.dt && dateKey(x.dt) === dayKey)
-    .sort((a, b) => a.dt - b.dt);
-  let lastHour = -1;
-  for (const { dt, r } of pts) {
-    const h = dt.getHours();
-    if (h === lastHour) continue;
-    lastHour = h;
-    for (const m of METRICS) data[m][h] = valOf(r, m);
-  }
-
-  // 收尾点：次日 00:06（取当晚最晚的一次 ≤00:06）
-  const nextKey = dayIndexShift(dayKey, 1);
-  let closePt = null;
+  // 00:16 及以前的归前一天收尾，00:26 及以后归属当天
+  const groups = new Map(), closePool = new Map();
   for (const r of src) {
     const dt = parseTime(r["时间"]);
-    if (!dt || dateKey(dt) !== nextKey) continue;
-    if (dt.getHours() * 60 + dt.getMinutes() > 6) continue;
+    if (!dt) continue;
+    const k = dateKey(dt);
+    if (dt.getHours() * 60 + dt.getMinutes() <= 16) {
+      if (!closePool.has(k)) closePool.set(k, []);
+      closePool.get(k).push({ dt, r });
+    } else {
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ dt, r });
+    }
+  }
+
+  // 当日的点位按小时取一个：优先 :26（与时间轴一致），缺 :26 时取该小时首条
+  const byHour = new Map();
+  for (const { dt, r } of (groups.get(dayKey) || []).sort((a, b) => a.dt - b.dt)) {
+    const h = dt.getHours();
+    if (!byHour.has(h)) byHour.set(h, []);
+    byHour.get(h).push({ dt, r });
+  }
+  for (const [h, list] of byHour) {
+    const hit = list.find(x => x.dt.getMinutes() === 26) || list[0];
+    for (const m of METRICS) data[m][h] = valOf(hit.r, m);
+  }
+
+  // 收尾点：次日 ≤00:16 的最晚一条（如 00:16）
+  const nextKey = dayIndexShift(dayKey, 1);
+  let closePt = null;
+  for (const { dt, r } of closePool.get(nextKey) || []) {
     if (!closePt || dt > closePt.dt) closePt = { dt, r };
   }
   if (closePt) {
@@ -1334,14 +1344,14 @@ function combinedWeekDaySeries(dayKey, rows) {
   return { labels, axisLabels, data };
 }
 
-// 周榜每日对比：mzc_combined_06 按天数偏移对齐同窗口
-function mzcCombinedWeekDayCmp(dayKey) {
-  if (!mzcCombinedRows.length || !dayKey) return null;
-  const keysK = combinedWeekDayKeys();
-  const keysM = combinedWeekDayKeys(mzcCombinedRows);
+// 周榜每日对比：mzc_weekly 按天数偏移对齐同窗口
+function mzcWeekDayCmp(dayKey) {
+  if (!mzcWeeklyRows.length || !dayKey) return null;
+  const keysK = weekDayKeys();
+  const keysM = weekDayKeys(mzcWeeklyRows);
   if (!keysK.length || !keysM.length) return null;
   const target = dayIndexShift(keysM[0], dayIndexOf(dayKey, keysK[0]));
-  return combinedWeekDaySeries(target, mzcCombinedRows).data;
+  return weekDaySeries(target, mzcWeeklyRows).data;
 }
 
 function pickLast(groups) {
@@ -1382,11 +1392,11 @@ function renderLineChart() {
   let series;
   let weekDailyKeys = null;
   if (lineTab === "weeklyDaily") {
-    weekDailyKeys = combinedWeekDayKeys();
+    weekDailyKeys = weekDayKeys();
     if (!lineSelWeekDay || !weekDailyKeys.includes(lineSelWeekDay)) {
       lineSelWeekDay = weekDailyKeys[weekDailyKeys.length - 1] || null;
     }
-    series = combinedWeekDaySeries(lineSelWeekDay);
+    series = weekDaySeries(lineSelWeekDay);
   } else {
     series = lineTab === "daily" ? dailySeries() : weeklySeries();
   }
@@ -1446,7 +1456,7 @@ function renderLineChart() {
   if (lineTab === "daily") {
     cmpArrs = mzcDailyCmpData(lineSelDay, series.labels);
   } else if (lineTab === "weeklyDaily") {
-    cmpArrs = mzcCombinedWeekDayCmp(lineSelWeekDay);
+    cmpArrs = mzcWeekDayCmp(lineSelWeekDay);
   } else {
     const mzcMon = mzcWeekCmpMonday(keyToDate(series.selMondayKey));
     cmpArrs = mzcMon ? buildWeeklyCurve(mzcMon, mzcWeeklyRows).data : null;
@@ -1610,7 +1620,9 @@ function renderLineChart() {
         fontSize: 10,
         color: "#888",
         rotate: 45,
-        formatter: function (value) { return value || ""; }
+        formatter: function (value) {
+          return (lineTab === "weeklyDaily" && value === "次日00:16") ? "次日" : (value || "");
+        }
       },
       axisLine: { lineStyle: { color: "#f0d6e4" } }
     },
