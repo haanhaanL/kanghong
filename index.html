@@ -521,7 +521,7 @@ function earliestWeekMonday() {
 }
 
 // —— mzc 对比数据：时间对不上，按「天数偏移 + 同一时段」对齐 ——
-// 例：本数据最早为 31 号 10:26，则 31 号 10:26 ↔ mzc 最早日期的 10:26，次日同理
+// 例：本数据最早为 31 号 10:25，则 31 号 10:25 ↔ mzc 最早日期的 10:25，次日同理
 function keyToDate(k) {
   const [y, m, d] = k.split("-").map(Number);
   return new Date(y, m - 1, d);
@@ -543,7 +543,7 @@ function earliestDayKey(rows) {
   }
   return best;
 }
-// 与 dailySeries 同口径的 businessDay → 时段 Map（00:16 收口 + 06:06 起的整点/时段点）
+// 与 dailySeries 同口径的 businessDay → 时段 Map（00:15 收口 + 06:05 起的整点/时段点）
 function dailySlotMaps(rows) {
   const p = n => String(n).padStart(2, "0");
   const groups = new Map();
@@ -560,7 +560,7 @@ function dailySlotMaps(rows) {
     list
       .filter(x => {
         const h = x.dt.getHours(), m = x.dt.getMinutes();
-        return (h === 0 && m === 16) || h * 60 + m >= 6 * 60 + 6;
+        return (h === 0 && m === 15) || h * 60 + m >= 6 * 60 + 5;
       })
       .sort((a, b) => a.dt - b.dt)
       .forEach(({ dt, r }) => {
@@ -625,7 +625,7 @@ function mzcWeekDeltaArr(axis, cmpDayKey) {
     const dt = parseTime(r["时间"]);
     if (!dt) continue;
     const k = dateKey(dt);
-    if (dt.getHours() * 60 + dt.getMinutes() <= 16) {
+    if (dt.getHours() * 60 + dt.getMinutes() <= 15) {
       if (!closePool.has(k)) closePool.set(k, []);
       closePool.get(k).push({ dt, r });
     } else {
@@ -655,7 +655,7 @@ function mzcWeekDeltaArr(axis, cmpDayKey) {
     }
     const lab = p2.closing
       ? `次日${p(p2.dt.getHours())}:${p(p2.dt.getMinutes())}`
-      : `${p(p2.dt.getHours())}:26`;
+      : `${p(p2.dt.getHours())}:25`;
     const v = deltaDimWeek === "综合得分" ? weekScoreVal(p2.r) : parseFloat(p2.r[deltaDimWeek]);
     if (!isNaN(v)) byLab.set(lab, v);
   }
@@ -738,7 +738,7 @@ function computeHeadlineDeltas() {
   const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
   const rankOf = r => r && (r["排名"] + "").trim() ? (r["排名"] + "").trim() : "-";
 
-  // —— 1. 日榜涨幅：当前业务日最后一条 − 当日 06:06（00:16 归前一天）——
+  // —— 1. 日榜涨幅：当前业务日最后一条 − 当日 06:05（00:15 归前一天）——
   const dGroups = new Map();
   for (const r of dailyRows) {
     const dt = parseTime(r["时间"]);
@@ -752,7 +752,7 @@ function computeHeadlineDeltas() {
     const lastKey = dKeys[dKeys.length - 1];
     const list = dGroups.get(lastKey).sort((a, b) => a.dt - b.dt);
     const latest = list[list.length - 1];
-    const six = list.find(x => x.dt.getHours() === 6 && x.dt.getMinutes() === 6) || list[0];
+    const six = list.find(x => x.dt.getHours() === 6 && x.dt.getMinutes() === 5) || list[0];
     if (latest && six) {
       const a = num(latest.r["综合得分"]);
       const b = num(six.r["综合得分"]);
@@ -788,20 +788,20 @@ function computeHeadlineDeltas() {
   }
   if (wkLatest) weeklyRank = rankOf(wkLatest.r);
 
-  // —— 3. 日榜目标需求：取最新整点6分数据，目标 − 该分数，除以剩余小时数 ——
+  // —— 3. 日榜目标需求：取最新整点5分数据，目标 − 该分数，除以剩余小时数 ——
   const TARGET = { "播放热度": 90, "畅销度": 85, "推荐度": 96 };
-  let latestPoint = null; // 最新一条 xx:06 数据
+  let latestPoint = null; // 最新一条 xx:05 数据
   for (const r of dailyRows) {
     const dt = parseTime(r["时间"]);
     if (!dt) continue;
-    if (dt.getMinutes() !== 6) continue;      // 只读整点6分
+    if (dt.getMinutes() !== 5) continue;      // 只读整点5分
     if (!latestPoint || dt > latestPoint.dt) latestPoint = { dt, r };
   }
-  // 00:16~06:00 之间（新旧一天交替）显示占位符 -
+  // 00:15~06:00 之间（新旧一天交替）显示占位符 -
   let inResetWindow = false;
   if (latestPoint) {
     const minsOfDay = latestPoint.dt.getHours() * 60 + latestPoint.dt.getMinutes();
-    inResetWindow = minsOfDay >= 16 && minsOfDay < 6 * 60;
+    inResetWindow = minsOfDay >= 15 && minsOfDay < 6 * 60;
   }
   const remainHours = latestPoint ? Math.max(1, 24 - latestPoint.dt.getHours()) : 1;
   const dailyTargetNeed = {};
@@ -867,14 +867,14 @@ function renderHeadlineDeltas() {
     + `</div>`;
 }
 
-// —— 每日涨幅：日榜每天06:06 → 次日00:16、周榜每天00:26 → 次日00:16，四项指标作差 ——
+// —— 每日涨幅：日榜每天06:05 → 次日00:15、周榜每天00:25 → 次日00:15，四项指标作差 ——
 function perDayDeltas() {
   const METS = METRICS;
   const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
   const out = new Map();
   const ensure = k => { if (!out.has(k)) out.set(k, { daily: null, weekly: null }); return out.get(k); };
 
-  // 日榜：按 businessDay 分组（06:06 ~ 次日00:16）
+  // 日榜：按 businessDay 分组（06:05 ~ 次日00:15）
   const dGroups = new Map();
   for (const r of dailyRows) {
     const dt = parseTime(r["时间"]);
@@ -887,10 +887,10 @@ function perDayDeltas() {
     list.sort((a, b) => a.dt - b.dt);
     const f = list.filter(x => {
       const h = x.dt.getHours(), m = x.dt.getMinutes();
-      return (h === 0 && m === 16) || h * 60 + m >= 6 * 60 + 6;
+      return (h === 0 && m === 15) || h * 60 + m >= 6 * 60 + 5;
     });
     if (!f.length) continue;
-    const start = f.find(x => x.dt.getHours() === 6 && x.dt.getMinutes() === 6) || f[0];
+    const start = f.find(x => x.dt.getHours() === 6 && x.dt.getMinutes() === 5) || f[0];
     const end = f[f.length - 1];
     const g = ensure(k);
     g.daily = {};
@@ -902,7 +902,7 @@ function perDayDeltas() {
     }
   }
 
-  // 周榜：周一窗口为 00:26 → 次日00:16，其余为当天00:16 → 次日00:16（无收尾数据时取当天最新一条）
+  // 周榜：周一窗口为 00:25 → 次日00:15，其余为当天00:15 → 次日00:15（无收尾数据时取当天最新一条）
   const wByCal = new Map();
   for (const r of weeklyRows) {
     const dt = parseTime(r["时间"]);
@@ -917,11 +917,11 @@ function perDayDeltas() {
     const [y, mo, d] = k.split("-").map(Number);
     const isMonday = new Date(y, mo - 1, d).getDay() === 1;
     const start = isMonday
-      ? (list.filter(x => mins(x) >= 26)[0] || list[0])
-      : (list.filter(x => mins(x) <= 16).slice(-1)[0]
-        || list.filter(x => mins(x) >= 26)[0] || list[0]);
+      ? (list.filter(x => mins(x) >= 25)[0] || list[0])
+      : (list.filter(x => mins(x) <= 15).slice(-1)[0]
+        || list.filter(x => mins(x) >= 25)[0] || list[0]);
     const nextList = wByCal.get(dateKey(new Date(y, mo - 1, d + 1))) || [];
-    const closePool = nextList.filter(x => mins(x) <= 16);
+    const closePool = nextList.filter(x => mins(x) <= 15);
     const end = closePool.length ? closePool[closePool.length - 1] : list[list.length - 1];
     const g = ensure(k);
     g.weekly = {};
@@ -1115,8 +1115,8 @@ function dailySeries() {
   const prevKeys = keys.slice(0, -1);
 
   const fullSlots = [];
-  for (let h = 6; h <= 23; h++) fullSlots.push(`${String(h).padStart(2, "0")}:06`);
-  fullSlots.push("00:16");
+  for (let h = 6; h <= 23; h++) fullSlots.push(`${String(h).padStart(2, "0")}:05`);
+  fullSlots.push("00:15");
 
   function buildBySlot(dayKey) {
     const bySlot = new Map();
@@ -1125,8 +1125,8 @@ function dailySeries() {
       .filter(x => {
         const h = x.dt.getHours();
         const m = x.dt.getMinutes();
-        if (h === 0 && m === 16) return true;
-        return h * 60 + m >= 6 * 60 + 6;
+        if (h === 0 && m === 15) return true;
+        return h * 60 + m >= 6 * 60 + 5;
       })
       .sort((a, b) => a.dt - b.dt);
     for (const { dt, r } of list) {
@@ -1203,7 +1203,7 @@ function buildWeeklyCurve(monday, rows) {
     const dk = dateKey(dt);
     const h = dt.getHours();
     if (!pickHours.includes(h)) continue;
-    if (dt.getMinutes() !== 26) continue;
+    if (dt.getMinutes() !== 25) continue;
     if (!byDayHour.has(dk)) byDayHour.set(dk, new Map());
     byDayHour.get(dk).set(h, { dt, r });
   }
@@ -1216,7 +1216,7 @@ function buildWeeklyCurve(monday, rows) {
     const hourMap = byDayHour.get(dk);
     for (let j = 0; j < pickHours.length; j++) {
       const h = pickHours[j];
-      labels.push(`${dayLabel} ${p(h)}:26`);
+      labels.push(`${dayLabel} ${p(h)}:25`);
       axisLabels.push(j === 0 ? dayLabel : "");
       const hit = hourMap ? hourMap.get(h) : null;
       for (const m of METRICS) data[m].push(
@@ -1225,16 +1225,16 @@ function buildWeeklyCurve(monday, rows) {
     }
   }
 
-  // 收尾点：下周一 00:16（本周期结束），默认追加；无数据时值为空
+  // 收尾点：下周一 00:15（本周期结束），默认追加；无数据时值为空
   const closeKey = dateKey(new Date(monday.getTime() + 7 * 86400000));
   let closePt = null;
   for (const { dt, r } of srcRows.map(r => ({ dt: parseTime(r["时间"]), r }))) {
     if (!dt) continue;
     if (dateKey(dt) !== closeKey) continue;
-    if (dt.getHours() !== 0 || dt.getMinutes() !== 16) continue;
+    if (dt.getHours() !== 0 || dt.getMinutes() !== 15) continue;
     if (!closePt || dt > closePt.dt) closePt = { dt, r };
   }
-  labels.push("次日00:16");
+  labels.push("次日00:15");
   axisLabels.push("");
   for (const m of METRICS) data[m].push(
     closePt ? (m === "综合得分" ? weekScoreVal(closePt.r) : (parseFloat(closePt.r[m]) || null)) : null
@@ -1274,29 +1274,29 @@ function weeklySeries() {
   };
 }
 
-// 周榜每日有效日（存在 00:26 及以后的点位）；rows 可传 mzcWeeklyRows 供对比对齐
+// 周榜每日有效日（存在 00:25 及以后的点位）；rows 可传 mzcWeeklyRows 供对比对齐
 function weekDayKeys(rows) {
   const src = rows || weeklyRows;
   const set = new Set();
   for (const r of src) {
     const dt = parseTime(r["时间"]);
-    if (dt && dt.getHours() * 60 + dt.getMinutes() > 16) set.add(dateKey(dt));
+    if (dt && dt.getHours() * 60 + dt.getMinutes() > 15) set.add(dateKey(dt));
   }
   return [...set].sort();
 }
 
-// 周榜每日曲线（weekly.csv）：窗口为所选日 00:26 → 次日 00:16，每小时取一个点（整点首个），四项指标
+// 周榜每日曲线（weekly.csv）：窗口为所选日 00:25 → 次日 00:15，每小时取一个点（整点首个），四项指标
 // rows 可传 mzcWeeklyRows 供对比对齐
 function weekDaySeries(dayKey, rows) {
   const src = rows || weeklyRows;
   const p = n => String(n).padStart(2, "0");
   const labels = [], axisLabels = [];
   for (let h = 0; h <= 23; h++) {
-    labels.push(`${p(h)}:26`);
-    axisLabels.push(`${p(h)}:26`);
+    labels.push(`${p(h)}:25`);
+    axisLabels.push(`${p(h)}:25`);
   }
-  labels.push("次日00:16");
-  axisLabels.push("次日00:16");
+  labels.push("次日00:15");
+  axisLabels.push("次日00:15");
   const data = { "综合得分": [], "播放热度": [], "畅销度": [], "推荐度": [] };
   for (const m of METRICS) {
     for (let i = 0; i < labels.length; i++) data[m].push(null);
@@ -1305,13 +1305,13 @@ function weekDaySeries(dayKey, rows) {
 
   const valOf = (r, m) => m === "综合得分" ? weekScoreVal(r) : (parseFloat(r[m]) || null);
 
-  // 00:16 及以前的归前一天收尾，00:26 及以后归属当天
+  // 00:15 及以前的归前一天收尾，00:25 及以后归属当天
   const groups = new Map(), closePool = new Map();
   for (const r of src) {
     const dt = parseTime(r["时间"]);
     if (!dt) continue;
     const k = dateKey(dt);
-    if (dt.getHours() * 60 + dt.getMinutes() <= 16) {
+    if (dt.getHours() * 60 + dt.getMinutes() <= 15) {
       if (!closePool.has(k)) closePool.set(k, []);
       closePool.get(k).push({ dt, r });
     } else {
@@ -1320,7 +1320,7 @@ function weekDaySeries(dayKey, rows) {
     }
   }
 
-  // 当日的点位按小时取一个：优先 :26（与时间轴一致），缺 :26 时取该小时首条
+  // 当日的点位按小时取一个：优先 :25（与时间轴一致），缺 :25 时取该小时首条
   const byHour = new Map();
   for (const { dt, r } of (groups.get(dayKey) || []).sort((a, b) => a.dt - b.dt)) {
     const h = dt.getHours();
@@ -1328,11 +1328,11 @@ function weekDaySeries(dayKey, rows) {
     byHour.get(h).push({ dt, r });
   }
   for (const [h, list] of byHour) {
-    const hit = list.find(x => x.dt.getMinutes() === 26) || list[0];
+    const hit = list.find(x => x.dt.getMinutes() === 25) || list[0];
     for (const m of METRICS) data[m][h] = valOf(hit.r, m);
   }
 
-  // 收尾点：次日 ≤00:16 的最晚一条（如 00:16）
+  // 收尾点：次日 ≤00:15 的最晚一条（如 00:15）
   const nextKey = dayIndexShift(dayKey, 1);
   let closePt = null;
   for (const { dt, r } of closePool.get(nextKey) || []) {
@@ -1621,7 +1621,7 @@ function renderLineChart() {
         color: "#888",
         rotate: 45,
         formatter: function (value) {
-          return (lineTab === "weeklyDaily" && value === "次日00:16") ? "次日" : (value || "");
+          return (lineTab === "weeklyDaily" && value === "次日00:15") ? "次日" : (value || "");
         }
       },
       axisLine: { lineStyle: { color: "#f0d6e4" } }
@@ -1814,7 +1814,7 @@ function deltaYAxis(arrs, maxCap) {
   return { min: 0, max: yMax, interval: interval };
 }
 
-// —— 周榜增幅：数据取周榜（weekly.csv），每条曲线窗口为当天 00:26 → 次日 00:16，每小时取一个点；
+// —— 周榜增幅：数据取周榜（weekly.csv），每条曲线窗口为当天 00:25 → 次日 00:15，每小时取一个点；
 // 增幅为与上一小时点之差（非累计）。返回全部可用日期曲线，供日期选择器使用 ——
 function deltaWeekSeries() {
   const groups = new Map(), closePool = new Map();
@@ -1822,7 +1822,7 @@ function deltaWeekSeries() {
     const dt = parseTime(r["时间"]);
     if (!dt) continue;
     const tod = dt.getHours() * 60 + dt.getMinutes();
-    if (tod <= 16) {
+    if (tod <= 15) {
       const k = dateKey(dt);
       if (!closePool.has(k)) closePool.set(k, []);
       closePool.get(k).push({ dt, r });
@@ -1846,7 +1846,7 @@ function deltaWeekSeries() {
     const pool = closePool.get(addDay(k)) || [];
     let closePt = null;
     for (const { dt, r } of pool) {
-      if (!closePt || dt > closePt.dt) closePt = { dt, r }; // 取最晚一次（如 00:16）
+      if (!closePt || dt > closePt.dt) closePt = { dt, r }; // 取最晚一次（如 00:15）
     }
     if (closePt) pts.push({ dt: closePt.dt, r: closePt.r, closing: true });
     const hourly = [];
@@ -1859,21 +1859,21 @@ function deltaWeekSeries() {
     return hourly;
   }
 
-  // 固定时间轴：每日 00:26 → 次日 00:16，每小时一个点（所有日期共用，顺序不变）
+  // 固定时间轴：每日 00:25 → 次日 00:15，每小时一个点（所有日期共用，顺序不变）
   const axis = [], labels = [];
   for (let h = 0; h <= 23; h++) {
-    axis.push(`${p2(h)}:26`);
-    labels.push(`${p2(h)}:26`);
+    axis.push(`${p2(h)}:25`);
+    labels.push(`${p2(h)}:25`);
   }
-  axis.push("次日00:16");
-  labels.push("次日00:16");
+  axis.push("次日00:15");
+  labels.push("次日00:15");
   const slotIdx = new Map(axis.map((lab, i) => [lab, i]));
 
   const raw = allKeys.map(k => ({ key: k, pts: curveOfDay(k) }));
-  // 点位按小时归到标准轴（如 :36 采样点也归到该小时的 :26 位），收尾点对应 次日00:16
+  // 点位按小时归到标准轴（如 :36 采样点也归到该小时的 :25 位），收尾点对应 次日00:15
   const slotOf = p => p.closing
     ? `次日${p2(p.dt.getHours())}:${p2(p.dt.getMinutes())}`
-    : `${p2(p.dt.getHours())}:26`;
+    : `${p2(p.dt.getHours())}:25`;
 
   const curves = raw.map(({ key, pts }) => {
     const vals = new Array(axis.length).fill(null);
@@ -1994,7 +1994,7 @@ function renderDeltaWeekChart() {
         fontSize: 10,
         color: "#888",
         rotate: 45,
-        formatter: function (value) { return value === "次日00:16" ? "次日" : (value || ""); }
+        formatter: function (value) { return value === "次日00:15" ? "次日" : (value || ""); }
       },
       axisLine: { lineStyle: { color: "#f0d6e4" } }
     },
@@ -2111,7 +2111,7 @@ const v = g && g.daily ? g.daily[dimsTab] : null;
   for (const r of dailyRows) {
     const dt = parseTime(r["时间"]);
     if (!dt) continue;
-    if (dt.getMinutes() !== 6 && !(dt.getHours() === 0 && dt.getMinutes() === 16)) continue;
+    if (dt.getMinutes() !== 5 && !(dt.getHours() === 0 && dt.getMinutes() === 15)) continue;
     const slot = `${p(dt.getHours())}:${p(dt.getMinutes())}`;
     const dk = dateKey(dt);
     if (!byDateSlot.has(dk)) byDateSlot.set(dk, new Map());
@@ -2119,19 +2119,19 @@ const v = g && g.daily ? g.daily[dimsTab] : null;
   }
 
   const slots = [];
-  for (let h = 6; h <= 23; h++) slots.push(`${p(h)}:06`);
-  slots.push("00:16");
+  for (let h = 6; h <= 23; h++) slots.push(`${p(h)}:05`);
+  slots.push("00:15");
 
   const prevNums = new Array(days.length).fill(null);
   tbody.innerHTML = "";
   slots.forEach(slot => {
     const vals = days.map((dk, idx) => {
       let r = null;
-      if (slot === "00:16") {
+      if (slot === "00:15") {
         const next = new Date(monday);
         next.setDate(next.getDate() + idx + 1);
         const m = byDateSlot.get(dateKey(next));
-        r = m ? m.get("00:16") : null;
+        r = m ? m.get("00:15") : null;
       } else {
         const m = byDateSlot.get(dk);
         r = m ? m.get(slot) : null;
@@ -2153,7 +2153,7 @@ const v = g && g.daily ? g.daily[dimsTab] : null;
     });
     const cells = vals.map((v, i) => {
       if (!v) return `<td>-</td>`;
-      // 涨幅：与前一条（同日上一时间段）作差，06:06 用 -；当日涨幅最大者加粗高亮
+      // 涨幅：与前一条（同日上一时间段）作差，06:05 用 -；当日涨幅最大者加粗高亮
       let dHtml = '<span style="color:#999;">-</span>';
       const d = dNums[i];
 if (d !== null && d > 0) {
