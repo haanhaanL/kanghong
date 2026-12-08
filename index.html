@@ -381,20 +381,11 @@ h1 { text-align: center; color: #ea3690; font-size: 18px; margin: 10px 0; }
       <div class="card table-card">
         <div class="title-row">
           <div class="title" id="dimsTableTitle">由你榜分项 · 日榜</div>
-          <div class="mode-tabs">
-            <div class="mode-ddl" id="dimsWeekDdl" data-value="0">
-              <button type="button" class="mode-ddl-btn"><span class="mode-ddl-text">本周</span><span class="mode-ddl-arrow"></span></button>
-              <div class="mode-ddl-list"></div>
-            </div>
-            <div class="mode-ddl" id="dimsDimDdl" data-value="综合得分">
-              <button type="button" class="mode-ddl-btn"><span class="mode-ddl-text">总分</span><span class="mode-ddl-arrow"></span></button>
-              <div class="mode-ddl-list">
-                <div class="mode-ddl-opt selected" data-value="综合得分">总分</div>
-                <div class="mode-ddl-opt" data-value="播放热度">播放热度</div>
-                <div class="mode-ddl-opt" data-value="畅销度">畅销度</div>
-                <div class="mode-ddl-opt" data-value="推荐度">推荐度</div>
-              </div>
-            </div>
+          <div class="mode-tabs" id="dimsDimTabs">
+            <button class="range-btn active" data-dim="综合得分">总分</button>
+            <button class="range-btn" data-dim="播放热度">播放热度</button>
+            <button class="range-btn" data-dim="畅销度">畅销度</button>
+            <button class="range-btn" data-dim="推荐度">推荐度</button>
           </div>
         </div>
         <div class="table-scroll-box">
@@ -423,12 +414,6 @@ h1 { text-align: center; color: #ea3690; font-size: 18px; margin: 10px 0; }
         </div>
         <div class="range-tabs" id="lineDateRow" style="justify-content:center;">
           <input type="date" id="lineCompareDate" min="2026-11-16" class="delta-date">
-        </div>
-        <div class="range-tabs" id="lineWeekRow" style="justify-content:center;align-items:center;display:none;">
-          <div class="mode-ddl" id="lineWeekDdl" data-value="0">
-            <button type="button" class="mode-ddl-btn"><span class="mode-ddl-text">本周</span><span class="mode-ddl-arrow"></span></button>
-            <div class="mode-ddl-list"></div>
-          </div>
         </div>
         <div class="chart-legend-text" id="lineLegend"></div>
         <div class="chart-wrapper-flex" id="chartLine"></div>
@@ -669,7 +654,6 @@ let mzcCombinedRows = [];
 let lineTab = "daily";
 let lineSelWeekDay = null;      // 分数趋势·周榜每日查看日期
 let lineSelDay = null;           // 分数趋势·日榜查看日期（默认今日）
-let lineSelWeekOffset = 0;       // 分数趋势·周榜查看周偏移（默认本周）
 let chartLine = null, chartDelta = null, chartDeltaWeek = null;
 let deltaDim = "综合得分", deltaDimWeek = "综合得分";
 let tableMode = "official";
@@ -689,7 +673,10 @@ function parseTime(s) {
   if (!s) return null;
   let m = s.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})\s+(\d{1,2}):(\d{2})/);
   if (!m) return null;
-  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  // 数据记录时间为 x6（06:06/00:16/00:26 等），统一按 x5 匹配与显示
+  let mi = +m[5];
+  if (mi % 10 === 6) mi -= 1;
+  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], mi);
 }
 // 周榜总分统一读「综合得分原值」列，缺失时回退「综合得分」
 function weekScoreVal(r) {
@@ -1257,9 +1244,8 @@ function weeklySeries() {
   const diff = day === 0 ? -6 : 1 - day;
   monday.setDate(monday.getDate() + diff);
   monday.setHours(0, 0, 0, 0);
-  // 显示周：不早于数据最早日期所在周
+  // 显示周：固定当前周，不早于数据最早日期所在周
   const selMonday = new Date(monday);
-  selMonday.setDate(selMonday.getDate() + lineSelWeekOffset * 7);
   selMonday.setHours(0, 0, 0, 0);
   const e = earliestWeekMonday();
   if (selMonday < e) selMonday.setTime(e.getTime());
@@ -1404,7 +1390,6 @@ function renderLineChart() {
 
   // 切换行显示：日榜/周榜每日=查看日期；周榜=查看周下拉
   const dateRow = document.getElementById("lineDateRow");
-  const weekRow = document.getElementById("lineWeekRow");
   const inputEl = document.getElementById("lineCompareDate");
 
   let selArrs = null;   // 当前查看的数据
@@ -1412,7 +1397,6 @@ function renderLineChart() {
 
   if (lineTab === "daily") {
     if (dateRow) dateRow.style.display = "flex";
-    if (weekRow) weekRow.style.display = "none";
     // 查看日期：默认今日，可选全部历史日（不早于 2026-11-16）
     const availKeys = [
       ...series.allPrevDays.filter(d => d.key >= EARLIEST_DATE_KEY).map(d => d.key),
@@ -1436,7 +1420,6 @@ function renderLineChart() {
     }
   } else if (lineTab === "weeklyDaily") {
     if (dateRow) dateRow.style.display = "flex";
-    if (weekRow) weekRow.style.display = "none";
     selArrs = series.data;
     selLabel = lineSelWeekDay ? shortDate(lineSelWeekDay) : "";
     if (inputEl) {
@@ -1446,7 +1429,6 @@ function renderLineChart() {
     }
   } else {
     if (dateRow) dateRow.style.display = "none";
-    if (weekRow) weekRow.style.display = "flex";
     selArrs = series.data;
     selLabel = series.curWeekLabel || "本周";
   }
@@ -2036,45 +2018,7 @@ document.querySelectorAll('.range-tabs[data-chart="lineRange"] .range-btn').forE
     renderLineChart();
   });
 })();
-// 分数趋势·周榜查看周下拉：本周常显，最早回看至 daily/weekly 最早日期所在周
-function buildLineWeekOptions() {
-  const ddl = document.getElementById("lineWeekDdl");
-  if (!ddl) return;
-  const list = ddl.querySelector(".mode-ddl-list");
-  const d = new Date().getDay();
-  const monday = new Date();
-  monday.setDate(monday.getDate() + (d === 0 ? -6 : 1 - d));
-  monday.setHours(0, 0, 0, 0);
-  const e = earliestWeekMonday();
-  const opts = [];
-  for (let o = 0; ; o--) {
-    const d0 = new Date(monday);
-    d0.setDate(d0.getDate() + o * 7);
-    if (d0 < e) break;
-    opts.push({ value: String(o), label: o === 0 ? "本周" : weekRangeLabel(d0) });
-  }
-  list.innerHTML = opts.map((opt, i) =>
-    `<div class="mode-ddl-opt${i === 0 ? " selected" : ""}" data-value="${opt.value}">${opt.label}</div>`
-  ).join("");
-  list.style.maxHeight = "260px";
-  list.style.overflowY = "auto";
-  // 保留当前选择；若已不在可选范围内则回到本周
-  const keep = opts.find(o => o.value === String(ddl.dataset.value || "0"));
-  const sel = keep || opts[0];
-  if (sel) {
-    ddl.dataset.value = sel.value;
-    ddl.querySelector(".mode-ddl-text").textContent = sel.label;
-    if (!keep) lineSelWeekOffset = parseInt(sel.value, 10) || 0;
-  }
-}
-buildLineWeekOptions();
-setupDdl("lineWeekDdl", val => {
-  const v = parseInt(val, 10);
-  if (!isNaN(v) && v <= 0) lineSelWeekOffset = v;
-  renderLineChart();
-});
 let dimsTab = "综合得分";
-let dimsWeekOffset = 0;
 function renderDimsTable() {
   const theadRow = document.querySelector("#dims-table thead tr");
   const tbody = document.querySelector("#dims-table tbody");
@@ -2085,7 +2029,7 @@ function renderDimsTable() {
   const monday = new Date(now);
   const day = monday.getDay();
   const diff = day === 0 ? -6 : 1 - day;
-  monday.setDate(monday.getDate() + diff + dimsWeekOffset * 7);
+  monday.setDate(monday.getDate() + diff);
   monday.setHours(0, 0, 0, 0);
   const days = [];
   for (let i = 0; i < 7; i++) {
@@ -2213,84 +2157,36 @@ function setupDdl(id, onChange) {
     list.style.top = (r.bottom + window.scrollY + 4) + "px";
     ddl.classList.add("open");
   });
-  ddl.querySelectorAll(".mode-ddl-opt").forEach(opt => {
-    opt.addEventListener("click", function (e) {
-      e.stopPropagation();
-      list.querySelectorAll(".mode-ddl-opt").forEach(o => o.classList.remove("selected"));
-      this.classList.add("selected");
-      ddl.dataset.value = this.dataset.value;
-      const label = ddl.querySelector(".mode-ddl-text");
-      if (label) label.textContent = this.textContent;
-      ddl._refreshActive();
-      ddl.classList.remove("open");
-      list.style.display = "none";
-      onChange(this.dataset.value);
-    });
+  // 事件委托：选项可能被 buildXxxWeekOptions 重建，必须绑在 list 容器上
+  list.addEventListener("click", function (e) {
+    const opt = e.target.closest(".mode-ddl-opt");
+    if (!opt || !list.contains(opt)) return;
+    e.stopPropagation();
+    list.querySelectorAll(".mode-ddl-opt").forEach(o => o.classList.remove("selected"));
+    opt.classList.add("selected");
+    ddl.dataset.value = opt.dataset.value;
+    const label = ddl.querySelector(".mode-ddl-text");
+    if (label) label.textContent = opt.textContent;
+    ddl._refreshActive();
+    ddl.classList.remove("open");
+    list.style.display = "none";
+    ddl.appendChild(list);
+    onChange(opt.dataset.value);
   });
 }
-function buildDimsWeekOptions() {
-  const ddl = document.getElementById("dimsWeekDdl");
-  if (!ddl) return;
-  const list = ddl.querySelector(".mode-ddl-list");
-  const now = new Date();
-  const monday = new Date(now);
-  const day = monday.getDay();
-  monday.setDate(monday.getDate() + (day === 0 ? -6 : 1 - day));
-  monday.setHours(0, 0, 0, 0);
-
-  // 以 daily 数据的最早日期所在周的周一为最早可选周；无数据时回退当天日期
-  let earliest = null;
-  for (const r of dailyRows) {
-    const dt = parseTime(r["时间"]);
-    if (dt && (!earliest || dt < earliest)) earliest = dt;
-  }
-  if (!earliest) {
-    earliest = new Date();
-    earliest.setHours(0, 0, 0, 0);
-  }
-  const eDay = earliest.getDay();
-  earliest.setDate(earliest.getDate() + (eDay === 0 ? -6 : 1 - eDay));
-  earliest.setHours(0, 0, 0, 0);
-
-  // 从当前周往前推，直到不早于 earliest
-  const opts = [];
-  for (let o = 0; ; o--) {
-    const d0 = new Date(monday);
-    d0.setDate(d0.getDate() + o * 7);
-    if (d0 < earliest) break;
-    const d1 = new Date(d0);
-    d1.setDate(d1.getDate() + 6);
-    opts.push({ value: String(o), label: `${shortDate(dateKey(d0))}-${shortDate(dateKey(d1))}` });
-  }
-
-  list.innerHTML = opts.map((opt, i) =>
-    `<div class="mode-ddl-opt${i === 0 ? " selected" : ""}" data-value="${opt.value}">${opt.label}</div>`
-  ).join("");
-  // 保留当前选择；若已不在可选范围内则回到本周
-  const keep = opts.find(o => o.value === String(ddl.dataset.value || "0"));
-  const sel = keep || opts[0];
-  ddl.dataset.value = sel.value;
-  ddl.querySelector(".mode-ddl-text").textContent = sel.label;
-  ddl._weekOpts = opts;
-  if (!keep) dimsWeekOffset = parseInt(sel.value, 10) || 0;
-
-  // 周数变多，下拉列表加最大高度 + 滚动
-  list.style.maxHeight = "260px";
-  list.style.overflowY = "auto";
-}
-buildDimsWeekOptions();
-setupDdl("dimsWeekDdl", val => {
-  dimsWeekOffset = parseInt(val, 10) || 0;
-  renderDimsTable();
-});
-setupDdl("dimsDimDdl", val => {
-  dimsTab = val;
-  renderDimsTable();
+// 分项表格：四个分项 tab
+document.querySelectorAll('#dimsDimTabs .range-btn').forEach(btn => {
+  btn.addEventListener("click", function () {
+    this.parentNode.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+    this.classList.add("active");
+    dimsTab = this.dataset.dim;
+    renderDimsTable();
+  });
 });
 function closeAllDdlPopups() {
   document.querySelectorAll(".mode-ddl.open").forEach(d => {
     d.classList.remove("open");
-    if (d._list) d._list.style.display = "none";
+    if (d._list) { d._list.style.display = "none"; d.appendChild(d._list); }
   });
 }
 window.addEventListener("scroll", closeAllDdlPopups, true);
@@ -2342,13 +2238,8 @@ function exportName(card) {
   const act = card.querySelector(".range-btn.active, .mode-btn.active");
   if (act) {
     if (act.dataset.range) base += "-" + (act.dataset.range === "daily" ? "日榜" : "周榜");
+    else if (act.dataset.dim) base += "-" + act.dataset.dim;
     else if (act.textContent) base += "-" + act.textContent;
-  } else {
-    card.querySelectorAll(".mode-ddl").forEach(ddl => {
-      if (ddl.id === "dimsWeekDdl" && (ddl.dataset.value || "0") === "0") return;
-      const label = ddl.querySelector(".mode-ddl-text");
-      if (label && label.textContent) base += "-" + label.textContent.trim();
-    });
   }
   const p = n => String(n).padStart(2, "0");
   const now = new Date();
@@ -2395,11 +2286,9 @@ async function load() {
   document.getElementById("update-time").textContent =
     all.length ? `最近更新：${fmtTime(all[0])}` : "暂无数据";
 
-  // 最早可选日期/周随 daily/weekly 数据自适应
+  // 最早可选日期随 daily/weekly 数据自适应
   EARLIEST_DATE_KEY = earliestDateKey();
   document.querySelectorAll('input.delta-date[type="date"]').forEach(i => { i.min = EARLIEST_DATE_KEY; });
-  buildDimsWeekOptions();
-  buildLineWeekOptions();
   renderHeadlineDeltas();
   renderTable();
   renderDimsTable();
