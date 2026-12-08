@@ -1,0 +1,2423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>专注抗洪</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<link rel="icon" href="data:,">
+<style>
+html, body { height: 100%; margin: 0; padding: 0; }
+body {
+    margin: 0; padding: 8px; background-color: #faf7f9; font-family: sans-serif;
+    box-sizing: border-box; min-height: 100vh;
+}
+.container {
+    width: 100%; max-width: 1600px; min-height: calc(100vh - 16px);
+    margin: 0 auto; box-sizing: border-box; padding-bottom: 100px;
+}
+h1 { text-align: center; color: #ea3690; font-size: 18px; margin: 10px 0; }
+.update-time { text-align: center; color: #999; font-size: 12px; margin-bottom: 12px; }
+
+.headline-deltas { display: flex; justify-content: center; margin: -4px 0 14px 0; }
+.headline-deltas .delta-box {
+    display: grid;
+    grid-template-columns: 48px 40px 56px 1px repeat(3, 78px);
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 6px;
+    padding: 8px 18px;
+    border-radius: 12px;
+    background: #fff;
+    border: 1px solid rgba(234,54,144,0.25);
+    box-shadow: 0 2px 8px rgba(234,54,144,0.10);
+    font-size: 12px;
+}
+.headline-deltas .delta-head { display: contents; }
+.headline-deltas .delta-head .delta-dim-head { font-size: 10px; color: #bbb; text-align: center; line-height: 14px; }
+.headline-deltas .delta-line { display: contents; }
+.headline-deltas .delta-badge {
+    display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px;
+    line-height: 16px; font-weight: bold; text-align: center;
+}
+.headline-deltas .delta-line.daily .delta-badge { background: #fff4e5; color: #fa8c16; }
+.headline-deltas .delta-line.weekly .delta-badge { background: #fde7f1; color: #ea3690; }
+.headline-deltas .delta-rank {
+    font-weight: bold; font-size: 13px; text-align: center; color: #ea3690;
+}
+.headline-deltas .delta-total,
+.headline-deltas .delta-dim { font-weight: bold; font-size: 13px; text-align: center; }
+.headline-deltas .delta-divider { width: 1px; height: 16px; background: rgba(234,54,144,0.20); justify-self: center; }
+.headline-deltas .up { color: #ea3690; }
+.headline-deltas .down { color: #27ae60; }
+.headline-deltas .flat { color: #999; }
+
+.headline-deltas .delta-sep {
+    grid-column: 1 / -1;
+    height: 1px;
+    background: rgba(234,54,144,0.18);
+    margin: 5px 0;
+}
+.headline-deltas .delta-target-label,
+.headline-deltas .delta-need-label {
+    font-size: 11px;
+    color: #999;
+    font-weight: normal;
+    white-space: nowrap;
+}
+.headline-deltas .target-line .target-val {
+    color: #ea3690;
+    font-weight: bold;
+}
+.headline-deltas .need-line .need-val {
+    color: #fa8c16;
+    font-weight: bold;
+}
+
+.card {
+    background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(234,54,144,0.08);
+    padding: 12px 0; overflow: hidden; border: 1px solid rgba(234,54,144,0.10);
+}
+.title { text-align: center; color: #ea3690; font-size: 15px; font-weight: bold; margin: 5px 0 8px 0; }
+
+/* 表格卡片标题行：标题 + 右侧切换 */
+.table-card .title-row {
+    display: flex; align-items: center; justify-content: center;
+    position: relative; margin: 5px 0 8px 0; padding: 0 12px;
+}
+.table-card .title-row .title {
+    margin: 0; text-align: center; flex: 1 1 auto;
+}
+.table-card .title-row .mode-tabs {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    display: flex; gap: 6px;
+}
+.table-card .title-row .mode-btn {
+    border: 1px solid rgba(234,54,144,0.35); background: white; color: #ea3690;
+    font-size: 11px; padding: 2px 10px; border-radius: 12px;
+    cursor: pointer; outline: none; font-family: inherit; white-space: nowrap;
+}
+.table-card .title-row .mode-btn.active { background: #ea3690; color: #fff; border-color: #ea3690; }
+.table-card .title-row .mode-ddl { position: relative; }
+.table-card .title-row .mode-ddl-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border: 1px solid rgba(234,54,144,0.35); background-color: #fff; color: #ea3690;
+    font-size: 11px; line-height: 16px; font-weight: bold; font-family: inherit;
+    padding: 2px 10px; border-radius: 999px;
+    cursor: pointer; outline: none; white-space: nowrap;
+}
+.table-card .title-row .mode-ddl-btn:hover { background-color: #fde7f1; }
+.table-card .title-row .mode-ddl-btn.active,
+.table-card .title-row .mode-ddl.open .mode-ddl-btn {
+    background-color: #ea3690; color: #fff; border-color: #ea3690;
+}
+.table-card .title-row .mode-ddl-btn.active .mode-ddl-arrow,
+.table-card .title-row .mode-ddl.open .mode-ddl-arrow { border-top-color: #fff; }
+/* 图表卡片内的 mode-ddl：与表格标题行下拉一致（通用版本，上面那条为表格卡片专属作用域） */
+.mode-ddl { position: relative; }
+.mode-ddl-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border: 1px solid rgba(234,54,144,0.35); background-color: #fff; color: #ea3690;
+    font-size: 11px; line-height: 16px; font-weight: bold; font-family: inherit;
+    padding: 2px 10px; border-radius: 999px;
+    cursor: pointer; outline: none; white-space: nowrap;
+}
+.mode-ddl-btn:hover { background-color: #fde7f1; }
+.mode-ddl-btn.active,
+.mode-ddl.open .mode-ddl-btn {
+    background-color: #ea3690; color: #fff; border-color: #ea3690;
+}
+.mode-ddl-btn.active .mode-ddl-arrow,
+.mode-ddl.open .mode-ddl-arrow { border-top-color: #fff; }
+.mode-ddl-arrow {
+    display: inline-block; width: 0; height: 0;
+    border-left: 4px solid transparent; border-right: 4px solid transparent;
+    border-top: 5px solid #ea3690;
+}
+.mode-ddl-arrow { transition: border-top-color 0.15s; }
+.mode-ddl-list {
+    position: absolute; z-index: 5000;
+    box-sizing: border-box; padding: 4px;
+    border-radius: 10px; background: #fff;
+    border: 1px solid rgba(234,54,144,0.35);
+    box-shadow: 0 4px 12px rgba(234,54,144,0.18);
+    flex-direction: column; gap: 2px; width: max-content;
+}
+.mode-ddl-opt { padding: 3px 10px; border-radius: 999px; font-size: 11px; line-height: 16px; color: #ea3690; background: #fff; cursor: pointer; white-space: nowrap; text-align: center; }
+.mode-ddl-opt:hover { color: #b0257b; }
+.mode-ddl-opt.selected { background: #ea3690; color: #fff; font-weight: bold; }
+
+.export-btn {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    border: 1px solid rgba(234,54,144,0.35); background: white; color: #ea3690;
+    font-size: 11px; padding: 2px 10px; border-radius: 12px;
+    cursor: pointer; outline: none; font-family: inherit; white-space: nowrap;
+}
+.export-btn:disabled { color: #bbb; border-color: #ddd; cursor: default; }
+.table-card .title-row .mode-tabs { right: 12px; }
+.table-card .title-row .mode-tabs .mode-tabs { position: static; transform: none; right: auto; top: auto; }
+.chart-card { position: relative; }
+.chart-title-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.chart-title-row .export-btn {
+    position: static; transform: none; top: auto;
+}
+
+.table-scroll-box {
+    width: 100%; overflow-x: auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+}
+.table-scroll-box::-webkit-scrollbar { display: none; }
+
+.recent-table {
+    width: 100%; height: 100%; border-collapse: separate; border-spacing: 0;
+    font-size: 12px; table-layout: fixed; min-width: 560px;
+}
+.recent-table th, .recent-table td {
+    padding: 6px 3px; text-align: center; border-bottom: 1px solid #f3e6ee;
+    white-space: nowrap; line-height: 1.4;
+}
+.recent-table th {
+    background-color: #ea3690 !important; color: #ffffff; font-weight: bold; font-size: 11px;
+    position: sticky; top: 0; z-index: 2; border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 1px 0 #f3e6ee;
+}
+.recent-table td:first-child {
+    position: sticky; left: 0; z-index: 1; color: #555; background-color: #ffffff;
+    width: 84px; min-width: 84px; max-width: 84px;
+}
+#data-table col.col-score { width: 25%; }
+.recent-table col.col-time { width: 84px; }
+.recent-table col.col-type { width: 44px; }
+.recent-table col.col-metric { width: auto; }
+
+.recent-table th.col-time-sticky,
+.recent-table td.time-cell { position: sticky; left: 0; z-index: 6; background-color: #ffffff; }
+.recent-table th.col-type-sticky,
+.recent-table td.type-cell { position: sticky; left: 84px; z-index: 6; background-color: inherit; }
+.recent-table thead th.col-time-sticky { z-index: 22; background-color: #ea3690 !important; }
+.recent-table thead th.col-type-sticky { z-index: 22; background-color: #ea3690 !important; }
+.recent-table td.time-cell { vertical-align: middle; }
+
+#data-table tbody td {
+    height: 32px;
+    line-height: 20px;
+    padding-top: 0;
+    padding-bottom: 0;
+    vertical-align: middle;
+}
+
+#weibo-table tbody tr { height: 32px; }
+#weibo-table tbody td {
+    height: 32px !important;
+    line-height: 32px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    vertical-align: middle;
+    box-sizing: border-box;
+}
+
+.recent-table tbody tr.row-daily td,
+.recent-table tbody tr.row-weekly td { background-color: #ffffff; }
+.recent-table tbody tr.row-group-alt.row-daily td,
+.recent-table tbody tr.row-group-alt.row-weekly td { background-color: #fdf7fa; }
+.recent-table tbody tr.row-daily td.time-cell,
+.recent-table tbody tr.row-daily td.type-cell { background-color: #ffffff; }
+.recent-table tbody tr.row-weekly td.time-cell,
+.recent-table tbody tr.row-weekly td.type-cell { background-color: #ffffff; }
+.recent-table tbody tr.row-group-alt.row-daily td.time-cell,
+.recent-table tbody tr.row-group-alt.row-daily td.type-cell { background-color: #fdf7fa; }
+.recent-table tbody tr.row-group-alt.row-weekly td.time-cell,
+.recent-table tbody tr.row-group-alt.row-weekly td.type-cell { background-color: #fdf7fa; }
+
+.recent-table tbody tr.row-daily td { color: #fa8c16; }
+.recent-table tbody tr.row-weekly td { color: #ea3690; }
+.recent-table tbody tr td.time-cell { color: #555; }
+
+.recent-table .cell-sep { color: #999; }
+.recent-table .cell-main { color: #333; }
+.recent-table .cell-change.up { color: #ea3690; }
+.recent-table .cell-change.down { color: #27ae60; }
+.recent-table .cell-change.flat { color: #999; }
+
+.recent-table tbody tr.row-daily td { border-bottom-color: #faf3f7; }
+.recent-table tbody tr.row-weekly td { border-bottom-color: #f3e6ee; }
+
+.type-badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 3px; line-height: 14px; }
+.type-badge.daily { background: #fff4e5; color: #fa8c16; }
+.type-badge.weekly { background: #fde7f1; color: #ea3690; }
+
+.range-tabs { display: flex; justify-content: center; gap: 8px; margin: 2px 0 6px 0; }
+.range-btn {
+    border: 1px solid rgba(234,54,144,0.35); background: white; color: #ea3690;
+    font-size: 12px; padding: 3px 12px; border-radius: 12px;
+    cursor: pointer; outline: none; font-family: inherit;
+}
+.range-btn.active { background: #ea3690; color: #fff; border-color: #ea3690; }
+.delta-date {
+    font-size: 11px; padding: 3px 12px; border-radius: 999px;
+    border: 1px solid rgba(234,54,144,0.35); background-color: #fff; color: #ea3690;
+    font-family: inherit; outline: none; cursor: pointer;
+}
+.delta-date:hover { background-color: #fde7f1; }
+.delta-date::-webkit-calendar-picker-indicator {
+    opacity: 0.85; cursor: pointer;
+    filter: invert(45%) sepia(92%) saturate(3200%) hue-rotate(295deg) brightness(95%);
+}
+.chart-legend-text { text-align: center; font-size: 12px; color: #666; margin: 0 8px 6px 8px; line-height: 1.8; }.chart-legend-text .item { display: inline-block; margin: 0 5px; }
+.chart-legend-text .dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 4px; vertical-align: middle;
+}
+
+.empty-row td { color: #999; padding: 30px 0; }
+
+.page-grid { display: flex; flex-direction: column; gap: 12px; }
+
+.tables-row { display: flex; gap: 12px; width: 100%; align-items: stretch; }
+.tables-row .table-card {
+    flex: 1 1 50%; min-width: 0; display: flex; flex-direction: column; max-height: 620px;
+}
+.tables-row .table-card .table-scroll-box { flex: 1 1 auto; min-height: 0; }
+
+.charts-row { display: flex; gap: 12px; width: 100%; }
+.chart-card { flex: 1 1 50%; min-width: 0; height: 460px; display: flex; flex-direction: column; }
+.chart-card .chart-wrapper-flex { flex: 1 1 auto; min-height: 0; }
+
+@media (max-width: 900px) {
+    .charts-row { flex-wrap: wrap; }
+    .chart-card { flex: 1 1 100%; height: 380px; }
+    .tables-row { flex-wrap: wrap; }
+    .tables-row .table-card { flex: 1 1 100%; }
+
+    .headline-deltas .delta-box {
+        grid-template-columns: 44px 36px 52px 1px repeat(3, 64px);
+        column-gap: 6px; padding: 6px 12px; font-size: 11px;
+    }
+    .headline-deltas .delta-total,
+    .headline-deltas .delta-dim { font-size: 12px; }
+
+    .recent-table { font-size: 11px; min-width: 520px; }
+    .recent-table th, .recent-table td { padding: 5px 2px; }
+    .recent-table td { overflow: hidden; text-overflow: ellipsis; }
+    .recent-table td:first-child { width: 76px; min-width: 76px; max-width: 76px; }
+    .recent-table col.col-time { width: 76px; }
+    .recent-table col.col-type { width: 40px; }
+    .recent-table th.col-type-sticky,
+    .recent-table td.type-cell { left: 76px; }
+
+    #data-table { min-width: 460px; font-size: 10px; }
+    #data-table th, #data-table tbody td { padding: 4px 1px; }
+    #data-table col.col-score { width: 26%; }
+    #data-table tbody td {
+        height: 28px;
+        line-height: 18px;
+    }
+
+    #weibo-table tbody tr { height: 28px; }
+    #weibo-table tbody td {
+        height: 28px !important;
+        line-height: 28px !important;
+    }
+
+    .table-card .title-row { justify-content: flex-start; }
+    .table-card .title-row .title { text-align: left; }
+    .table-card .title-row .mode-tabs { position: static; transform: none; margin-left: auto; }
+    .table-card .title-row .mode-tabs .mode-tabs { margin-left: 0; }
+}
+
+#global-watermark {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    pointer-events: none; z-index: 99999;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='120'><text x='20' y='70' font-size='28' font-weight='900' fill='rgba(234,54,144,0.06)' transform='rotate(-25 100 60)'>mzc051</text></svg>");
+    background-repeat: repeat; background-size: 200px 120px;
+}
+
+#weibo-table tbody tr td { color: #333; }
+#weibo-table tbody tr td.time-cell { color: #555; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>专注抗洪</h1>
+  <div class="update-time" id="update-time">加载中…</div>
+  <div class="headline-deltas" id="headlineDeltas"></div>
+
+  <div class="page-grid">
+    <div class="tables-row">
+      <div class="card table-card">
+        <div class="title-row">
+          <div class="title" id="dataTableTitle">由你榜 · 最近 12 条</div>
+          <div class="mode-tabs" id="modeTabs">
+            <button class="mode-btn active" data-mode="official">官方</button>
+            <button class="mode-btn" data-mode="hourly">每小时</button>
+            <button class="mode-btn" data-mode="perday">每日</button>
+          </div>
+        </div>
+        <div class="table-scroll-box">
+          <table class="recent-table" id="data-table">
+            <colgroup>
+              <col class="col-time">
+              <col class="col-type">
+              <col class="col-metric col-score">
+              <col class="col-metric">
+              <col class="col-metric">
+              <col class="col-metric">
+            </colgroup>
+            <thead>
+              <tr>
+                <th colspan="2" class="col-time-sticky">时间</th>
+                <th>总分</th>
+                <th>播放热度</th>
+                <th>畅销度</th>
+                <th>推荐度</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="title-row">
+          <div class="title" id="dimsTableTitle">由你榜分项 · 日榜</div>
+          <div class="mode-tabs">
+            <div class="mode-ddl" id="dimsWeekDdl" data-value="0">
+              <button type="button" class="mode-ddl-btn"><span class="mode-ddl-text">本周</span><span class="mode-ddl-arrow"></span></button>
+              <div class="mode-ddl-list"></div>
+            </div>
+            <div class="mode-ddl" id="dimsDimDdl" data-value="综合得分">
+              <button type="button" class="mode-ddl-btn"><span class="mode-ddl-text">总分</span><span class="mode-ddl-arrow"></span></button>
+              <div class="mode-ddl-list">
+                <div class="mode-ddl-opt selected" data-value="综合得分">总分</div>
+                <div class="mode-ddl-opt" data-value="播放热度">播放热度</div>
+                <div class="mode-ddl-opt" data-value="畅销度">畅销度</div>
+                <div class="mode-ddl-opt" data-value="推荐度">推荐度</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="table-scroll-box">
+          <table class="recent-table" id="dims-table" style="min-width:640px;">
+            <thead>
+              <tr>
+                <th class="col-time-sticky">时间</th>
+                <th>-</th><th>-</th><th>-</th><th>-</th><th>-</th><th>-</th><th>-</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="card chart-card">
+        <div class="chart-title-row">
+          <div class="title" id="lineTitle">分数趋势</div>
+        </div>
+        <div class="range-tabs" data-chart="lineRange">
+          <button class="range-btn active" data-range="daily">日榜</button>
+          <button class="range-btn" data-range="weeklyDaily">周榜每日</button>
+          <button class="range-btn" data-range="weekly">周榜</button>
+        </div>
+        <div class="range-tabs" id="lineDateRow" style="justify-content:center;">
+          <input type="date" id="lineCompareDate" min="2026-11-16" class="delta-date">
+        </div>
+        <div class="range-tabs" id="lineWeekRow" style="justify-content:center;align-items:center;display:none;">
+          <div class="mode-ddl" id="lineWeekDdl" data-value="0">
+            <button type="button" class="mode-ddl-btn"><span class="mode-ddl-text">本周</span><span class="mode-ddl-arrow"></span></button>
+            <div class="mode-ddl-list"></div>
+          </div>
+        </div>
+        <div class="chart-legend-text" id="lineLegend"></div>
+        <div class="chart-wrapper-flex" id="chartLine"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="title">增幅趋势 · 日榜</div>
+        <div class="range-tabs" data-chart="deltaRange" id="deltaDimTabs">
+          <button class="range-btn active" data-dim="综合得分">总分</button>
+          <button class="range-btn" data-dim="播放热度">播放热度</button>
+          <button class="range-btn" data-dim="畅销度">畅销度</button>
+          <button class="range-btn" data-dim="推荐度">推荐度</button>
+        </div>
+        <div class="range-tabs" id="deltaDatePickerRow" style="justify-content:center;">
+          <input type="date" id="deltaCompareDate" min="2026-11-16" class="delta-date">
+        </div>
+        <div class="chart-legend-text" id="deltaLegend"></div>
+        <div class="chart-wrapper-flex" id="chartDelta"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="title">增幅趋势 · 周榜</div>
+        <div class="range-tabs" data-chart="deltaWeekRange" id="deltaDimWeekTabs">
+          <button class="range-btn active" data-dim="综合得分">总分</button>
+          <button class="range-btn" data-dim="播放热度">播放热度</button>
+          <button class="range-btn" data-dim="畅销度">畅销度</button>
+          <button class="range-btn" data-dim="推荐度">推荐度</button>
+        </div>
+        <div class="range-tabs" id="deltaWeekDatePickerRow" style="justify-content:center;">
+          <input type="date" id="deltaWeekCompareDate" min="2026-11-16" class="delta-date">
+        </div>
+        <div class="chart-legend-text" id="deltaWeekLegend"></div>
+        <div class="chart-wrapper-flex" id="chartDeltaWeek"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="global-watermark"></div>
+
+<script>
+const DAILY_CSV = "daily.csv";
+const WEEKLY_CSV = "weekly.csv";
+const WEIBO_CSV = "weibo_trend.csv";
+const HOURLY_CSV = "combined_06.csv";
+const MZC_DAILY_CSV = "mzc_daily.csv";
+const MZC_WEEKLY_CSV = "mzc_weekly.csv";
+const MZC_COMBINED_CSV = "mzc_combined_06.csv";
+const MZC_CMP_COLORS = { "播放热度": "#d6befe", "畅销度": "#ffcaa5", "推荐度": "#91eeb8", "综合得分": "#ff9dce" };
+const WEIBO_FIELDS = ["阅读量", "讨论量", "互动量", "原创量"];
+const METRICS = ["综合得分", "播放热度", "畅销度", "推荐度"];
+const LINE_FIELDS = [
+  { key: "综合得分", label: "总分", color: "#ea3690" },
+  { key: "播放热度", label: "播放热度", color: "#7c3aed" },
+  { key: "畅销度", label: "畅销度", color: "#f97316" },
+  { key: "推荐度", label: "推荐度", color: "#00c853" }
+];
+const TABLE_FIELDS = [
+  { key: "综合得分", changeKey: "涨幅" },
+  { key: "播放热度", changeKey: "播放热度涨幅" },
+  { key: "畅销度", changeKey: "畅销度涨幅" },
+  { key: "推荐度", changeKey: "推荐度涨幅" }
+];
+const DELTA_DIMS = ["播放热度", "畅销度", "推荐度"];
+const DELTA_COLORS = { "播放热度": "#7c3aed", "畅销度": "#f97316", "推荐度": "#00c853", "综合得分": "#ea3690" };
+const DELTA_YEST_COLORS = { "播放热度": "#d6befe", "畅销度": "#ffcaa5", "推荐度": "#91eeb8", "综合得分": "#ff9dce" };
+let EARLIEST_DATE_KEY = "2026-11-16";
+// 从 daily/weekly 数据中取最早日期；无数据时回退当天日期
+function computeDataEarliest() {
+  let earliest = null;
+  for (const r of [...dailyRows, ...weeklyRows]) {
+    const dt = parseTime(r["时间"]);
+    if (dt && (!earliest || dt < earliest)) earliest = dt;
+  }
+  if (!earliest) {
+    earliest = new Date();
+    earliest.setHours(0, 0, 0, 0);
+  }
+  return earliest;
+}
+function earliestDateKey() {
+  return dateKey(computeDataEarliest());
+}
+function earliestWeekMonday() {
+  const e = computeDataEarliest();
+  const e2 = e.getDay();
+  e.setDate(e.getDate() + (e2 === 0 ? -6 : 1 - e2));
+  e.setHours(0, 0, 0, 0);
+  return e;
+}
+
+// —— mzc 对比数据：时间对不上，按「天数偏移 + 同一时段」对齐 ——
+// 例：本数据最早为 31 号 10:25，则 31 号 10:25 ↔ mzc 最早日期的 10:25，次日同理
+function keyToDate(k) {
+  const [y, m, d] = k.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+function dayIndexOf(key, baseKey) {
+  return Math.round((keyToDate(key) - keyToDate(baseKey)) / 86400000);
+}
+function dayIndexShift(key, n) {
+  const d = keyToDate(key);
+  return dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+}
+function earliestDayKey(rows) {
+  let best = null;
+  for (const r of rows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = dateKey(dt);
+    if (!best || k < best) best = k;
+  }
+  return best;
+}
+// 与 dailySeries 同口径的 businessDay → 时段 Map（00:15 收口 + 06:05 起的整点/时段点）
+function dailySlotMaps(rows) {
+  const p = n => String(n).padStart(2, "0");
+  const groups = new Map();
+  for (const r of rows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = businessDay(dt);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ dt, r });
+  }
+  const maps = new Map();
+  for (const [k, list] of groups) {
+    const slots = new Map();
+    list
+      .filter(x => {
+        const h = x.dt.getHours(), m = x.dt.getMinutes();
+        return (h === 0 && m === 15) || h * 60 + m >= 6 * 60 + 5;
+      })
+      .sort((a, b) => a.dt - b.dt)
+      .forEach(({ dt, r }) => {
+        const slot = `${p(dt.getHours())}:${p(dt.getMinutes())}`;
+        if (!slots.has(slot)) slots.set(slot, r);
+      });
+    maps.set(k, slots);
+  }
+  return maps;
+}
+let mzcDailySlotMapCache = null;
+function getMzcDailySlots() {
+  if (!mzcDailySlotMapCache) mzcDailySlotMapCache = dailySlotMaps(mzcDailyRows);
+  return mzcDailySlotMapCache;
+}
+// 指定日期 + 时段标签序列 → mzc 对比数据（METRICS 各一维数组）；无对应数据时值为 null
+function mzcDailyCmpData(dayKey, slotLabels) {
+  if (!mzcDailyRows.length || !dayKey || !slotLabels) return null;
+  const mzcMaps = getMzcDailySlots();
+  const baseM = [...mzcMaps.keys()].sort()[0];
+  const baseK = earliestDayKey(dailyRows);
+  if (!baseM || !baseK) return null;
+  const target = dayIndexShift(baseM, dayIndexOf(dayKey, baseK));
+  const slots = mzcMaps.get(target);
+  const out = {};
+  for (const m of METRICS) {
+    out[m] = slotLabels.map(lab => {
+      const r = slots ? slots.get(lab) : null;
+      if (!r) return null;
+      const v = parseFloat(r[m]);
+      return isNaN(v) ? null : v;
+    });
+  }
+  return out;
+}
+// 周榜：mzc 对比周（周一）= mzc 最早周 + 相对周偏移
+function mondayOfRows(rows) {
+  let best = null;
+  for (const r of rows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const d = new Date(dt);
+    const day = d.getDay();
+    d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+    d.setHours(0, 0, 0, 0);
+    if (!best || d < best) best = d;
+  }
+  return best;
+}
+function mzcWeekCmpMonday(selMonday) {
+  const baseK = mondayOfRows(weeklyRows);
+  const baseM = mondayOfRows(mzcWeeklyRows);
+  if (!baseK || !baseM || !selMonday) return null;
+  const offW = Math.round((keyToDate(dateKey(selMonday)) - baseK) / (7 * 86400000));
+  return new Date(baseM.getTime() + offW * 7 * 86400000);
+}
+// 周榜增幅：mzc 对比曲线（与 deltaWeekSeries 同口径，映射到主图 axis 上）
+function mzcWeekDeltaArr(axis, cmpDayKey) {
+  if (!mzcWeeklyRows.length || !axis || !axis.length || !cmpDayKey) return null;
+  const groups = new Map(), closePool = new Map();
+  for (const r of mzcWeeklyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = dateKey(dt);
+    if (dt.getHours() * 60 + dt.getMinutes() <= 15) {
+      if (!closePool.has(k)) closePool.set(k, []);
+      closePool.get(k).push({ dt, r });
+    } else {
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ dt, r });
+    }
+  }
+  const allKeys = [...groups.keys()].sort();
+  if (!allKeys.length) return null;
+  const target = dayIndexShift(allKeys[0], dayIndexOf(cmpDayKey, earliestDayKey(weeklyRows)));
+  const p = n => String(n).padStart(2, "0");
+  const pts = (groups.get(target) || []).slice().sort((a, b) => a.dt - b.dt);
+  const [y, mo, d] = target.split("-").map(Number);
+  const pool = closePool.get(dateKey(new Date(y, mo - 1, d + 1))) || [];
+  let closePt = null;
+  for (const { dt, r } of pool) {
+    if (!closePt || dt > closePt.dt) closePt = { dt, r };
+  }
+  if (closePt) pts.push({ dt: closePt.dt, r: closePt.r, closing: true });
+  const byLab = new Map();
+  let lastHour = -1;
+  for (const p2 of pts) {
+    if (!p2.closing) {
+      const h = p2.dt.getHours();
+      if (h === lastHour) continue;
+      lastHour = h;
+    }
+    const lab = p2.closing
+      ? `次日${p(p2.dt.getHours())}:${p(p2.dt.getMinutes())}`
+      : `${p(p2.dt.getHours())}:25`;
+    const v = deltaDimWeek === "综合得分" ? weekScoreVal(p2.r) : parseFloat(p2.r[deltaDimWeek]);
+    if (!isNaN(v)) byLab.set(lab, v);
+  }
+  const vals = axis.map(lab => byLab.has(lab) ? byLab.get(lab) : null);
+  return hourDiffArr(vals, deltaDimWeek === "综合得分" ? 5 : 2);
+}
+
+let dailyRows = [], weeklyRows = [], weiboRows = [], hourlyRows = [];
+let mzcDailyRows = [], mzcWeeklyRows = [];
+let mzcCombinedRows = [];
+let lineTab = "daily";
+let lineSelWeekDay = null;      // 分数趋势·周榜每日查看日期
+let lineSelDay = null;           // 分数趋势·日榜查看日期（默认今日）
+let lineSelWeekOffset = 0;       // 分数趋势·周榜查看周偏移（默认本周）
+let chartLine = null, chartDelta = null, chartDeltaWeek = null;
+let deltaDim = "综合得分", deltaDimWeek = "综合得分";
+let tableMode = "official";
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (!lines.length) return [];
+  const header = lines[0].split(",").map(s => s.replace(/^\uFEFF/, "").trim());
+  return lines.slice(1).filter(Boolean).map(line => {
+    const cells = line.split(",");
+    const obj = {};
+    header.forEach((h, i) => obj[h] = (cells[i] || "").trim());
+    return obj;
+  });
+}
+function parseTime(s) {
+  if (!s) return null;
+  let m = s.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})\s+(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+}
+// 周榜总分统一读「综合得分原值」列，缺失时回退「综合得分」
+function weekScoreVal(r) {
+  if (!r) return null;
+  const raw = parseFloat(r["综合得分原值"]);
+  if (!isNaN(raw)) return raw;
+  const v = parseFloat(r["综合得分"]);
+  return isNaN(v) ? null : v;
+}
+function isWeeklyRow(r) {
+  return r && (r["榜单"] || "").trim() === "周榜";
+}
+function fmtTime(dt) {
+  const p = n => String(n).padStart(2, "0");
+  return `${p(dt.getMonth() + 1)}/${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}`;
+}
+function dateKey(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+function businessDay(dt) {
+  const d = new Date(dt);
+  const minutes = d.getHours() * 60 + d.getMinutes();
+  if (minutes <= 20) d.setDate(d.getDate() - 1);
+  return dateKey(d);
+}
+function businessWeek(dt) {
+  const d = new Date(dt);
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return dateKey(d);
+}
+function shortDate(k) {
+  if (!k) return "-";
+  const [, m, d] = k.split("-");
+  return `${m}/${d}`;
+}
+
+function computeHeadlineDeltas() {
+  let dailyDelta = "-";
+  let weeklyDelta = "-";
+  let dailyRank = "-", weeklyRank = "-";
+  const dailyDimDeltas = { "播放热度": "-", "畅销度": "-", "推荐度": "-" };
+  const weeklyDimDeltas = { "播放热度": "-", "畅销度": "-", "推荐度": "-" };
+  const DIMS = ["播放热度", "畅销度", "推荐度"];
+  const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+  const rankOf = r => r && (r["排名"] + "").trim() ? (r["排名"] + "").trim() : "-";
+
+  // —— 1. 日榜涨幅：当前业务日最后一条 − 当日 06:05（00:15 归前一天）——
+  const dGroups = new Map();
+  for (const r of dailyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = businessDay(dt);
+    if (!dGroups.has(k)) dGroups.set(k, []);
+    dGroups.get(k).push({ dt, r });
+  }
+  const dKeys = [...dGroups.keys()].sort();
+  if (dKeys.length) {
+    const lastKey = dKeys[dKeys.length - 1];
+    const list = dGroups.get(lastKey).sort((a, b) => a.dt - b.dt);
+    const latest = list[list.length - 1];
+    const six = list.find(x => x.dt.getHours() === 6 && x.dt.getMinutes() === 5) || list[0];
+    if (latest && six) {
+      const a = num(latest.r["综合得分"]);
+      const b = num(six.r["综合得分"]);
+      if (a !== null && b !== null) dailyDelta = (a - b).toFixed(2);
+      dailyRank = rankOf(latest.r);
+      DIMS.forEach(d => {
+        const x = num(latest.r[d]);
+        const y = num(six.r[d]);
+        if (x !== null && y !== null) dailyDimDeltas[d] = (x - y).toFixed(2);
+      });
+    }
+  }
+
+  // —— 2. 周榜涨幅：直接复用 perDayDeltas() 的周榜当日汇总逻辑，与下方表格保持一致 ——
+  const { keys: perdayKeys, map: perdayMap } = perDayDeltas();
+  if (perdayKeys.length > 0) {
+    const latestKey = perdayKeys[0]; // keys 已经按时间倒序排列，第一个就是最新的一天
+    const latestGroup = perdayMap.get(latestKey);
+    if (latestGroup && latestGroup.weekly) {
+      const w = latestGroup.weekly;
+      weeklyDelta = w["综合得分"] !== null ? w["综合得分"].toFixed(2) : "-";
+      DIMS.forEach(d => {
+        weeklyDimDeltas[d] = w[d] !== null ? w[d].toFixed(2) : "-";
+      });
+    }
+  }
+
+  let wkLatest = null;
+  for (const r of weeklyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    if (!wkLatest || dt > wkLatest.dt) wkLatest = { dt, r };
+  }
+  if (wkLatest) weeklyRank = rankOf(wkLatest.r);
+
+  // —— 3. 日榜目标需求：取最新整点5分数据，目标 − 该分数，除以剩余小时数 ——
+  const TARGET = { "播放热度": 90, "畅销度": 85, "推荐度": 96 };
+  let latestPoint = null; // 最新一条 xx:05 数据
+  for (const r of dailyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    if (dt.getMinutes() !== 5) continue;      // 只读整点5分
+    if (!latestPoint || dt > latestPoint.dt) latestPoint = { dt, r };
+  }
+  // 00:15~06:00 之间（新旧一天交替）显示占位符 -
+  let inResetWindow = false;
+  if (latestPoint) {
+    const minsOfDay = latestPoint.dt.getHours() * 60 + latestPoint.dt.getMinutes();
+    inResetWindow = minsOfDay >= 15 && minsOfDay < 6 * 60;
+  }
+  const remainHours = latestPoint ? Math.max(1, 24 - latestPoint.dt.getHours()) : 1;
+  const dailyTargetNeed = {};
+  DIMS.forEach(d => {
+    const cur = latestPoint ? parseFloat(latestPoint.r[d]) : NaN;
+    if (inResetWindow) {
+      dailyTargetNeed[d] = '-';
+    } else if (TARGET[d] <= cur) {
+      dailyTargetNeed[d] = '达成';
+    } else {
+      dailyTargetNeed[d] = isNaN(cur) ? "-" : ((TARGET[d] - cur) / remainHours).toFixed(2);
+    }
+  });
+
+  return { dailyDelta, weeklyDelta, dailyRank, weeklyRank, dailyDimDeltas, weeklyDimDeltas, dailyTargetNeed };
+}
+function renderHeadlineDeltas() {
+  const { dailyDelta, weeklyDelta, dailyRank, weeklyRank, dailyDimDeltas, weeklyDimDeltas, dailyTargetNeed } = computeHeadlineDeltas();
+  const el = document.getElementById("headlineDeltas");
+  if (!el) return;
+  const DIMS = ["播放热度", "畅销度", "推荐度"];
+  const fmtOne = v => {
+    if (v === "-" || v == null || v === "") return "-";
+    const n = parseFloat(v);
+    if (isNaN(n)) return "-";
+    return (n > 0 ? "+" : "") + n.toFixed(2);
+  };
+  const clsOne = v => {
+    const n = parseFloat(v);
+    return isNaN(n) ? "flat" : (n > 0 ? "up" : (n < 0 ? "down" : "flat"));
+  };
+  const buildLine = (label, rank, total, dims, typeCls) => {
+    const dimsHtml = DIMS.map(d =>
+      `<span class="delta-dim ${clsOne(dims[d])}">${fmtOne(dims[d])}</span>`
+    ).join("");
+    return `<div class="delta-line ${typeCls}">`
+      + `<span class="delta-badge">${label}</span>`
+      + `<span class="delta-rank">${rank}</span>`
+      + `<span class="delta-total ${clsOne(total)}">${fmtOne(total)}</span>`
+      + `<span class="delta-divider"></span>`
+      + dimsHtml
+      + `</div>`;
+  };
+
+  // 今日目标/每小时涨幅需求已屏蔽，暂不渲染
+  const targetLine = "";
+
+  const needLine = "";
+
+  el.innerHTML =
+    `<div class="delta-box">`
+    + `<div class="delta-head">`
+    + `<span></span>`
+    + `<span class="delta-dim-head">排名</span>`
+    + `<span class="delta-dim-head">总分</span>`
+    + `<span></span>`
+    + DIMS.map(d => `<span class="delta-dim-head">${d}</span>`).join("")
+    + `</div>`
+    + buildLine("日榜", dailyRank, dailyDelta, dailyDimDeltas, "daily")
+    + buildLine("周榜", weeklyRank, weeklyDelta, weeklyDimDeltas, "weekly")
+    + targetLine
+    + needLine
+    + `</div>`;
+}
+
+// —— 每日涨幅：日榜每天06:05 → 次日00:15、周榜每天00:25 → 次日00:15，四项指标作差 ——
+function perDayDeltas() {
+  const METS = METRICS;
+  const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+  const out = new Map();
+  const ensure = k => { if (!out.has(k)) out.set(k, { daily: null, weekly: null }); return out.get(k); };
+
+  // 日榜：按 businessDay 分组（06:05 ~ 次日00:15）
+  const dGroups = new Map();
+  for (const r of dailyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = businessDay(dt);
+    if (!dGroups.has(k)) dGroups.set(k, []);
+    dGroups.get(k).push({ dt, r });
+  }
+  for (const [k, list] of dGroups) {
+    list.sort((a, b) => a.dt - b.dt);
+    const f = list.filter(x => {
+      const h = x.dt.getHours(), m = x.dt.getMinutes();
+      return (h === 0 && m === 15) || h * 60 + m >= 6 * 60 + 5;
+    });
+    if (!f.length) continue;
+    const start = f.find(x => x.dt.getHours() === 6 && x.dt.getMinutes() === 5) || f[0];
+    const end = f[f.length - 1];
+    const g = ensure(k);
+    g.daily = {};
+    g.dailyEnd = {};
+    for (const m of METS) {
+      const a = num(end.r[m]), b = num(start.r[m]);
+      g.daily[m] = (a !== null && b !== null) ? a - b : null;
+      g.dailyEnd[m] = (end.r[m] !== undefined && (end.r[m] + "").trim() !== "") ? (end.r[m] + "").trim() : null;
+    }
+  }
+
+  // 周榜：周一窗口为 00:25 → 次日00:15，其余为当天00:15 → 次日00:15（无收尾数据时取当天最新一条）
+  const wByCal = new Map();
+  for (const r of weeklyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = dateKey(dt);
+    if (!wByCal.has(k)) wByCal.set(k, []);
+    wByCal.get(k).push({ dt, r });
+  }
+  for (const [k, list] of wByCal) {
+    list.sort((a, b) => a.dt - b.dt);
+    const mins = x => x.dt.getHours() * 60 + x.dt.getMinutes();
+    const [y, mo, d] = k.split("-").map(Number);
+    const isMonday = new Date(y, mo - 1, d).getDay() === 1;
+    const start = isMonday
+      ? (list.filter(x => mins(x) >= 25)[0] || list[0])
+      : (list.filter(x => mins(x) <= 15).slice(-1)[0]
+        || list.filter(x => mins(x) >= 25)[0] || list[0]);
+    const nextList = wByCal.get(dateKey(new Date(y, mo - 1, d + 1))) || [];
+    const closePool = nextList.filter(x => mins(x) <= 15);
+    const end = closePool.length ? closePool[closePool.length - 1] : list[list.length - 1];
+    const g = ensure(k);
+    g.weekly = {};
+    g.weeklyEnd = {};
+    for (const m of METS) {
+      const a = m === "综合得分" ? (weekScoreVal(end.r) ?? num(end.r[m])) : num(end.r[m]);
+      const b = m === "综合得分" ? (weekScoreVal(start.r) ?? num(start.r[m])) : num(start.r[m]);
+      g.weekly[m] = (a !== null && b !== null) ? a - b : null;
+      g.weeklyEnd[m] = a === null ? null
+        : (m === "综合得分" ? ((end.r["综合得分原值"] !== undefined && (end.r["综合得分原值"] + "").trim() !== "") ? (end.r["综合得分原值"] + "").trim() : a)
+          : ((end.r[m] + "").trim()));
+    }
+  }
+
+  const keys = [...out.keys()].sort().reverse().slice(0, 14);
+  return { keys, map: out };
+}
+
+function renderTable() {
+  const tbody = document.querySelector("#data-table tbody");
+  tbody.innerHTML = "";
+  // 每日模式行数较少，取消表格 height:100% 拉伸，保持行高与其他 tab 一致
+  const tblEl = document.getElementById("data-table");
+  if (tblEl) tblEl.style.height = (tableMode === "perday") ? "auto" : "";
+
+  if (tableMode === "perday") {
+    const { keys, map } = perDayDeltas();
+    if (!keys.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">暂无数据</td></tr>';
+      return;
+    }
+    const deltaCell = (d, e) => {
+      const hasD = d !== null && d !== undefined && !isNaN(d);
+      const hasE = e !== null && e !== undefined && e !== "" && !isNaN(e);
+      if (!hasD || !hasE) return `<td>-</td>`;
+      // 差值保留最大位数（去除浮点噪声）
+      const v = Math.round(d * 1e10) / 1e10;
+      const cls = v === 0 ? "flat" : (v > 0 ? "up" : "down");
+      const t = v < 0 ? "-" : (v > 0 ? "+" : "") + (v === 0 ? "0.00" : v);
+      return `<td><span class="cell-main">${e}</span> / <span class="cell-change ${cls}">${t}</span></td>`;
+    };
+    const rowCells = (dd, de) => {
+      if (!dd && !de) return `<td colspan="4">-</td>`;
+      return METRICS.map(m => deltaCell(dd ? dd[m] : null, de ? de[m] : null)).join("");
+    };
+    keys.forEach((k, idx) => {
+      const g = map.get(k);
+      const altCls = idx % 2 === 1 ? " row-group-alt" : "";
+      const trWeekly = document.createElement("tr");
+      trWeekly.className = "row-weekly" + altCls;
+      trWeekly.innerHTML = `<td class="time-cell">${shortDate(k)}</td>`
+        + `<td class="type-cell"><span class="type-badge weekly">周榜</span></td>`
+        + rowCells(g && g.weekly, g && g.weeklyEnd);
+      tbody.appendChild(trWeekly);
+    });
+    return;
+  }
+
+  if (tableMode === "hourly") {
+    const rows = hourlyRows
+      .map(r => ({ ...r, _dt: parseTime(r["时间"]), _type: r["榜单"] || "" }))
+      .filter(r => r._dt);
+    if (!rows.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">暂无数据</td></tr>';
+      return;
+    }
+    const byTime = new Map();
+    for (const r of rows) {
+      const key = fmtTime(r._dt);
+      if (!byTime.has(key)) byTime.set(key, { dt: r._dt, 日榜: null, 周榜: null });
+      const g = byTime.get(key);
+      if (r._type === "日榜") g["日榜"] = r;
+      else if (r._type === "周榜") g["周榜"] = r;
+    }
+    const keys = [...byTime.keys()]
+      .sort((a, b) => byTime.get(b).dt - byTime.get(a).dt)
+      .slice(0, 12);
+    keys.forEach((key, idx) => {
+      const g = byTime.get(key);
+      const altCls = idx % 2 === 1 ? " row-group-alt" : "";
+      const trDaily = document.createElement("tr");
+      trDaily.className = "row-daily" + altCls;
+      trDaily.innerHTML = `<td rowspan="2" class="time-cell">${key}</td>`
+        + `<td class="type-cell"><span class="type-badge daily">日榜</span></td>`
+        + renderCellsFromCombined(g["日榜"]);
+      tbody.appendChild(trDaily);
+      const trWeekly = document.createElement("tr");
+      trWeekly.className = "row-weekly" + altCls;
+      trWeekly.innerHTML = `<td class="type-cell"><span class="type-badge weekly">周榜</span></td>`
+        + renderCellsFromCombined(g["周榜"]);
+      tbody.appendChild(trWeekly);
+    });
+    return;
+  }
+
+  const daily = dailyRows.map(r => ({ ...r, _type: "日榜", _dt: parseTime(r["时间"]) })).filter(r => r._dt);
+  const weekly = weeklyRows.map(r => ({ ...r, _type: "周榜", _dt: parseTime(r["时间"]) })).filter(r => r._dt);
+  const map = new Map();
+  for (const r of [...daily, ...weekly]) {
+    const key = fmtTime(r._dt);
+    if (!map.has(key)) map.set(key, { dt: r._dt });
+    map.get(key)[r._type] = r;
+  }
+  const keys = [...map.keys()]
+    .sort((a, b) => map.get(b).dt - map.get(a).dt)
+    .slice(0, 12);
+  if (!keys.length) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="6">暂无数据</td></tr>';
+    return;
+  }
+  const renderCells = (group, type) => {
+    const r = group[type];
+    return TABLE_FIELDS.map(f => {
+      if (!r) return `<td>-</td>`;
+      let val = r[f.key] || "-";
+      if (f.key === "综合得分" && type === "周榜") val = weekScoreVal(r) ?? "-";
+      // 周榜总分涨幅读「综合原值涨幅」列；该列为空时显示 -（不回退「涨幅」列）
+      let changeKey = f.changeKey;
+      if (f.key === "综合得分" && type === "周榜") changeKey = "综合原值涨幅";
+      const change = (r[changeKey] || "").trim();
+      let changeText = "-", cls = "flat";
+      if (change && change !== "-") {
+        const num = parseFloat(change);
+        if (!isNaN(num)) {
+          if (num < 0) {
+            changeText = "-";
+          } else {
+            changeText = (num > 0 ? "+" : "") + (num === 0 ? "0.00" : change);
+            cls = num > 0 ? "up" : "flat";
+          }
+        }
+      }
+      return `<td><span class="cell-main">${val}</span> / <span class="cell-change ${cls}">${changeText}</span></td>`;
+    }).join("");
+  };
+  keys.forEach((key, idx) => {
+    const group = map.get(key);
+    const altCls = idx % 2 === 1 ? " row-group-alt" : "";
+    const trDaily = document.createElement("tr");
+    trDaily.className = "row-daily" + altCls;
+    trDaily.innerHTML = `<td rowspan="2" class="time-cell">${key}</td>`
+      + `<td class="type-cell"><span class="type-badge daily">日榜</span></td>`
+      + renderCells(group, "日榜");
+    tbody.appendChild(trDaily);
+    const trWeekly = document.createElement("tr");
+    trWeekly.className = "row-weekly" + altCls;
+    trWeekly.innerHTML = `<td class="type-cell"><span class="type-badge weekly">周榜</span></td>`
+      + renderCells(group, "周榜");
+    tbody.appendChild(trWeekly);
+  });
+}
+
+function renderCellsFromCombined(r) {
+  return TABLE_FIELDS.map(f => {
+    if (!r) return `<td>-</td>`;
+    let val = r[f.key] || "-";
+    if (f.key === "综合得分" && isWeeklyRow(r)) val = weekScoreVal(r) ?? "-";
+    // 周榜总分涨幅读「综合原值涨幅」列；该列为空时显示 -（不回退「涨幅」列）
+    let changeKey = f.changeKey;
+    if (f.key === "综合得分" && isWeeklyRow(r)) changeKey = "综合原值涨幅";
+    const change = (r[changeKey] || "").trim();
+    let changeText = "-", cls = "flat";
+    if (change && change !== "-") {
+      const num = parseFloat(change);
+      if (!isNaN(num)) {
+        if (num < 0) {
+          changeText = "-";
+        } else {
+          changeText = (num > 0 ? "+" : "") + (num === 0 ? "0.00" : change);
+          cls = num > 0 ? "up" : "flat";
+        }
+      }
+    }
+    return `<td><span class="cell-main">${val}</span> / <span class="cell-change ${cls}">${changeText}</span></td>`;
+  }).join("");
+}
+
+function dailySeries() {
+  const groups = new Map();
+  for (const r of dailyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const key = businessDay(dt);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ dt, r });
+  }
+
+  const allKeys = [...groups.keys()].sort();
+  const keys = allKeys.slice(-7);
+  const todayKey = keys.length ? keys[keys.length - 1] : null;
+  const prevKeys = keys.slice(0, -1);
+
+  const fullSlots = [];
+  for (let h = 6; h <= 23; h++) fullSlots.push(`${String(h).padStart(2, "0")}:05`);
+  fullSlots.push("00:15");
+
+  function buildBySlot(dayKey) {
+    const bySlot = new Map();
+    if (!dayKey) return bySlot;
+    const list = groups.get(dayKey)
+      .filter(x => {
+        const h = x.dt.getHours();
+        const m = x.dt.getMinutes();
+        if (h === 0 && m === 15) return true;
+        return h * 60 + m >= 6 * 60 + 5;
+      })
+      .sort((a, b) => a.dt - b.dt);
+    for (const { dt, r } of list) {
+      const slot = `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
+      if (!bySlot.has(slot)) bySlot.set(slot, { dt, r });
+    }
+    return bySlot;
+  }
+
+  const todaySlots = buildBySlot(todayKey);
+
+  const labels = [], axisLabels = [];
+  const todayData = { "综合得分": [], "播放热度": [], "畅销度": [], "推荐度": [] };
+
+  for (const slot of fullSlots) {
+    labels.push(slot);
+    axisLabels.push(slot);
+    const t = todaySlots.get(slot);
+    for (const m of METRICS) {
+      todayData[m].push(t ? (parseFloat(t.r[m]) || null) : null);
+    }
+  }
+
+  const prevDays = prevKeys.map(k => {
+    const slots = buildBySlot(k);
+    const data = { "综合得分": [], "播放热度": [], "畅销度": [], "推荐度": [] };
+    for (const slot of fullSlots) {
+      const p = slots.get(slot);
+      for (const m of METRICS) {
+        data[m].push(p ? (parseFloat(p.r[m]) || null) : null);
+      }
+    }
+    return { key: k, data };
+  });
+
+  // 全部历史日（供增幅图对比日期选择，不限于近 7 日）
+  const allPrevDays = allKeys.slice(0, -1).map(k => {
+    const slots = buildBySlot(k);
+    const data = { "综合得分": [], "播放热度": [], "畅销度": [], "推荐度": [] };
+    for (const slot of fullSlots) {
+      const p = slots.get(slot);
+      for (const m of METRICS) {
+        data[m].push(p ? (parseFloat(p.r[m]) || null) : null);
+      }
+    }
+    return { key: k, data };
+  });
+
+  return {
+    labels,
+    axisLabels,
+    data: todayData,
+    prevData: prevDays.length ? prevDays[prevDays.length - 1].data : { "综合得分": [], "播放热度": [], "畅销度": [], "推荐度": [] },
+    prevDays,
+    allPrevDays,
+    todayKey,
+    yestKey: prevDays.length ? prevDays[prevDays.length - 1].key : null,
+    last: pickLast(groups),
+    lastDay: null
+  };
+}
+
+function buildWeeklyCurve(monday, rows) {
+  const srcRows = rows || weeklyRows;
+  const list = srcRows
+    .map(r => ({ dt: parseTime(r["时间"]), r }))
+    .filter(x => x.dt && x.dt >= monday && x.dt < new Date(monday.getTime() + 7 * 86400000))
+    .sort((a, b) => a.dt - b.dt);
+  const data = { "综合得分": [], "播放热度": [], "畅销度": [], "推荐度": [] };
+  const labels = [], axisLabels = [];
+  const pickHours = [0, 4, 8, 12, 16, 20];
+  const byDayHour = new Map();
+  for (const { dt, r } of list) {
+    const dk = dateKey(dt);
+    const h = dt.getHours();
+    if (!pickHours.includes(h)) continue;
+    if (dt.getMinutes() !== 25) continue;
+    if (!byDayHour.has(dk)) byDayHour.set(dk, new Map());
+    byDayHour.get(dk).set(h, { dt, r });
+  }
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(d.getDate() + i);
+    const p = n => String(n).padStart(2, "0");
+    const dk = dateKey(d);
+    const dayLabel = `${p(d.getMonth() + 1)}/${p(d.getDate())}`;
+    const hourMap = byDayHour.get(dk);
+    for (let j = 0; j < pickHours.length; j++) {
+      const h = pickHours[j];
+      labels.push(`${dayLabel} ${p(h)}:25`);
+      axisLabels.push(j === 0 ? dayLabel : "");
+      const hit = hourMap ? hourMap.get(h) : null;
+      for (const m of METRICS) data[m].push(
+        hit ? (m === "综合得分" ? weekScoreVal(hit.r) : (parseFloat(hit.r[m]) || null)) : null
+      );
+    }
+  }
+
+  // 收尾点：下周一 00:15（本周期结束），默认追加；无数据时值为空
+  const closeKey = dateKey(new Date(monday.getTime() + 7 * 86400000));
+  let closePt = null;
+  for (const { dt, r } of srcRows.map(r => ({ dt: parseTime(r["时间"]), r }))) {
+    if (!dt) continue;
+    if (dateKey(dt) !== closeKey) continue;
+    if (dt.getHours() !== 0 || dt.getMinutes() !== 15) continue;
+    if (!closePt || dt > closePt.dt) closePt = { dt, r };
+  }
+  labels.push("次日00:15");
+  axisLabels.push("");
+  for (const m of METRICS) data[m].push(
+    closePt ? (m === "综合得分" ? weekScoreVal(closePt.r) : (parseFloat(closePt.r[m]) || null)) : null
+  );
+  return { labels, axisLabels, data, list };
+}
+
+function weekRangeLabel(monday) {
+  const d0 = new Date(monday);
+  const d1 = new Date(monday);
+  d1.setDate(d1.getDate() + 6);
+  return `${shortDate(dateKey(d0))}-${shortDate(dateKey(d1))}`;
+}
+
+function weeklySeries() {
+  // 周榜总分取「综合得分原值」列；查看周由下拉选择，默认本周
+  const now = new Date();
+  const monday = new Date(now);
+  const day = monday.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  monday.setDate(monday.getDate() + diff);
+  monday.setHours(0, 0, 0, 0);
+  // 显示周：不早于数据最早日期所在周
+  const selMonday = new Date(monday);
+  selMonday.setDate(selMonday.getDate() + lineSelWeekOffset * 7);
+  selMonday.setHours(0, 0, 0, 0);
+  const e = earliestWeekMonday();
+  if (selMonday < e) selMonday.setTime(e.getTime());
+  const cur = buildWeeklyCurve(selMonday);
+  return {
+    labels: cur.labels,
+    axisLabels: cur.axisLabels,
+    data: cur.data,
+    curWeekLabel: weekRangeLabel(selMonday),
+    selMondayKey: dateKey(selMonday),
+    last: cur.list.length ? cur.list[cur.list.length - 1] : null
+  };
+}
+
+// 周榜每日有效日（存在 00:25 及以后的点位）；rows 可传 mzcWeeklyRows 供对比对齐
+function weekDayKeys(rows) {
+  const src = rows || weeklyRows;
+  const set = new Set();
+  for (const r of src) {
+    const dt = parseTime(r["时间"]);
+    if (dt && dt.getHours() * 60 + dt.getMinutes() > 15) set.add(dateKey(dt));
+  }
+  return [...set].sort();
+}
+
+// 周榜每日曲线（weekly.csv）：窗口为所选日 00:25 → 次日 00:15，每小时取一个点（整点首个），四项指标
+// rows 可传 mzcWeeklyRows 供对比对齐
+function weekDaySeries(dayKey, rows) {
+  const src = rows || weeklyRows;
+  const p = n => String(n).padStart(2, "0");
+  const labels = [], axisLabels = [];
+  for (let h = 0; h <= 23; h++) {
+    labels.push(`${p(h)}:25`);
+    axisLabels.push(`${p(h)}:25`);
+  }
+  labels.push("次日00:15");
+  axisLabels.push("次日00:15");
+  const data = { "综合得分": [], "播放热度": [], "畅销度": [], "推荐度": [] };
+  for (const m of METRICS) {
+    for (let i = 0; i < labels.length; i++) data[m].push(null);
+  }
+  if (!dayKey) return { labels, axisLabels, data };
+
+  const valOf = (r, m) => m === "综合得分" ? weekScoreVal(r) : (parseFloat(r[m]) || null);
+
+  // 00:15 及以前的归前一天收尾，00:25 及以后归属当天
+  const groups = new Map(), closePool = new Map();
+  for (const r of src) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const k = dateKey(dt);
+    if (dt.getHours() * 60 + dt.getMinutes() <= 15) {
+      if (!closePool.has(k)) closePool.set(k, []);
+      closePool.get(k).push({ dt, r });
+    } else {
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ dt, r });
+    }
+  }
+
+  // 当日的点位按小时取一个：优先 :25（与时间轴一致），缺 :25 时取该小时首条
+  const byHour = new Map();
+  for (const { dt, r } of (groups.get(dayKey) || []).sort((a, b) => a.dt - b.dt)) {
+    const h = dt.getHours();
+    if (!byHour.has(h)) byHour.set(h, []);
+    byHour.get(h).push({ dt, r });
+  }
+  for (const [h, list] of byHour) {
+    const hit = list.find(x => x.dt.getMinutes() === 25) || list[0];
+    for (const m of METRICS) data[m][h] = valOf(hit.r, m);
+  }
+
+  // 收尾点：次日 ≤00:15 的最晚一条（如 00:15）
+  const nextKey = dayIndexShift(dayKey, 1);
+  let closePt = null;
+  for (const { dt, r } of closePool.get(nextKey) || []) {
+    if (!closePt || dt > closePt.dt) closePt = { dt, r };
+  }
+  if (closePt) {
+    for (const m of METRICS) data[m][24] = valOf(closePt.r, m);
+  }
+  return { labels, axisLabels, data };
+}
+
+// 周榜每日对比：mzc_weekly 按天数偏移对齐同窗口
+function mzcWeekDayCmp(dayKey) {
+  if (!mzcWeeklyRows.length || !dayKey) return null;
+  const keysK = weekDayKeys();
+  const keysM = weekDayKeys(mzcWeeklyRows);
+  if (!keysK.length || !keysM.length) return null;
+  const target = dayIndexShift(keysM[0], dayIndexOf(dayKey, keysK[0]));
+  return weekDaySeries(target, mzcWeeklyRows).data;
+}
+
+function pickLast(groups) {
+  let latest = null;
+  for (const list of groups.values()) {
+    for (const item of list) {
+      if (!latest || item.dt > latest.dt) latest = item;
+    }
+  }
+  return latest;
+}
+
+function deltaAt(series, idx, key) {
+  return arrDelta(series.data[key], idx);
+}
+
+function arrDelta(arr, idx) {
+  const cur = arr ? arr[idx] : null;
+  if (cur === null || cur === undefined) return null;
+  for (let j = idx - 1; j >= 0; j--) {
+    if (arr[j] !== null && arr[j] !== undefined) {
+      return cur - arr[j];
+    }
+  }
+  return null;
+}
+
+function mixColor(hex, ratio) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const gray = (r + g + b) / 3;
+  const mix = c => Math.round(c + (gray - c) * ratio);
+  return `rgb(${mix(r)},${mix(g)},${mix(b)})`;
+}
+
+function renderLineChart() {
+  let series;
+  let weekDailyKeys = null;
+  if (lineTab === "weeklyDaily") {
+    weekDailyKeys = weekDayKeys();
+    if (!lineSelWeekDay || !weekDailyKeys.includes(lineSelWeekDay)) {
+      lineSelWeekDay = weekDailyKeys[weekDailyKeys.length - 1] || null;
+    }
+    series = weekDaySeries(lineSelWeekDay);
+  } else {
+    series = lineTab === "daily" ? dailySeries() : weeklySeries();
+  }
+  const legendEl = document.getElementById("lineLegend");
+
+  // 切换行显示：日榜/周榜每日=查看日期；周榜=查看周下拉
+  const dateRow = document.getElementById("lineDateRow");
+  const weekRow = document.getElementById("lineWeekRow");
+  const inputEl = document.getElementById("lineCompareDate");
+
+  let selArrs = null;   // 当前查看的数据
+  let selLabel = "";    // 当前查看的标签（今日/本周或日期/周区间）
+
+  if (lineTab === "daily") {
+    if (dateRow) dateRow.style.display = "flex";
+    if (weekRow) weekRow.style.display = "none";
+    // 查看日期：默认今日，可选全部历史日（不早于 2026-11-16）
+    const availKeys = [
+      ...series.allPrevDays.filter(d => d.key >= EARLIEST_DATE_KEY).map(d => d.key),
+      series.todayKey
+    ].filter(Boolean);
+    if (!lineSelDay || !availKeys.includes(lineSelDay)) {
+      lineSelDay = series.todayKey || (availKeys[availKeys.length - 1] || null);
+    }
+    if (lineSelDay === series.todayKey) {
+      selArrs = series.data;
+      selLabel = "今日";
+    } else {
+      const selDay = series.allPrevDays.find(d => d.key === lineSelDay) || null;
+      selArrs = selDay ? selDay.data : null;
+      selLabel = selDay ? shortDate(selDay.key) : "";
+    }
+    if (inputEl) {
+      inputEl.min = EARLIEST_DATE_KEY;
+      inputEl.max = series.todayKey || "";
+      if (lineSelDay) inputEl.value = lineSelDay;
+    }
+  } else if (lineTab === "weeklyDaily") {
+    if (dateRow) dateRow.style.display = "flex";
+    if (weekRow) weekRow.style.display = "none";
+    selArrs = series.data;
+    selLabel = lineSelWeekDay ? shortDate(lineSelWeekDay) : "";
+    if (inputEl) {
+      inputEl.min = weekDailyKeys[0] || "";
+      inputEl.max = weekDailyKeys[weekDailyKeys.length - 1] || "";
+      if (lineSelWeekDay) inputEl.value = lineSelWeekDay;
+    }
+  } else {
+    if (dateRow) dateRow.style.display = "none";
+    if (weekRow) weekRow.style.display = "flex";
+    selArrs = series.data;
+    selLabel = series.curWeekLabel || "本周";
+  }
+
+  // mzc 对比曲线：按「天数偏移 + 同一时段」对齐（日榜对 mzc_daily，周榜对 mzc_weekly）
+  let cmpArrs = null;
+  if (lineTab === "daily") {
+    cmpArrs = mzcDailyCmpData(lineSelDay, series.labels);
+  } else if (lineTab === "weeklyDaily") {
+    cmpArrs = mzcWeekDayCmp(lineSelWeekDay);
+  } else {
+    const mzcMon = mzcWeekCmpMonday(keyToDate(series.selMondayKey));
+    cmpArrs = mzcMon ? buildWeeklyCurve(mzcMon, mzcWeeklyRows).data : null;
+  }
+
+  // 层级：总分(5) > 其他指标(4)
+  const zCur = f => (f.key === "综合得分" ? 5 : 4);
+
+  // 图例：主曲线彩色圆点 + mzc 对比曲线浅色圆点
+  legendEl.innerHTML = LINE_FIELDS.map(f =>
+    `<span class="item"><span class="dot" style="background:${f.color}"></span>${f.label}</span>`
+  ).join("")
+    + (cmpArrs ? `<span class="item"><span class="dot" style="background:${MZC_CMP_COLORS["综合得分"]}"></span>mzc同期</span>` : "");
+
+  const titleEl = document.getElementById("lineTitle");
+  titleEl.textContent = lineTab === "daily" ? "分数趋势 · 日榜" : lineTab === "weekly" ? "分数趋势 · 周榜" : "分数趋势 · 周榜每日";
+
+  if (!chartLine) chartLine = echarts.init(document.getElementById("chartLine"));
+
+  // 主曲线：只显示当前选中的日期/周；mzc 对比曲线浅色虚线
+  seriesOpt = LINE_FIELDS.map(f => ({
+    name: f.label,
+    type: "line",
+    data: selArrs ? selArrs[f.key] : [],
+    smooth: false,
+    symbol: "circle",
+    symbolSize: 3,
+    connectNulls: false,
+    z: zCur(f),
+    itemStyle: { color: f.color },
+    lineStyle: { width: 2, color: f.color },
+    emphasis: { focus: "series" }
+  }));
+  if (cmpArrs) {
+    seriesOpt = seriesOpt.concat(LINE_FIELDS.map(f => ({
+      name: `mzc·${f.label}`,
+      type: "line",
+      data: cmpArrs[f.key],
+      smooth: false,
+      symbol: "circle",
+      symbolSize: 2,
+      connectNulls: false,
+      z: 3,
+      itemStyle: { color: MZC_CMP_COLORS[f.key] },
+      lineStyle: { width: 1, color: MZC_CMP_COLORS[f.key] },
+      emphasis: { focus: "series" }
+    })));
+  }
+
+  // 纵轴自适应最低值：最高固定 100，五个间隔；三个 tab 各自独立计算
+  let yMin = 0, yInterval = 20;
+  {
+    let dataMin = Infinity;
+    seriesOpt.forEach(s => (s.data || []).forEach(v => {
+      if (v !== null && v !== undefined && !isNaN(v) && v < dataMin) dataMin = v;
+    }));
+    if (dataMin !== Infinity && dataMin < 100) {
+      // 间隔 = (100 - 最低值) 取整后 / 5；结果偏大时再退一档，确保最低值可见
+      let c = Math.ceil((100 - dataMin) / 5);
+      if (c < 1) c = 1;
+      if (100 - 5 * c > dataMin) c += 1;
+      yMin = Math.max(0, 100 - 5 * c);
+      yInterval = c;
+    }
+  }
+
+  chartLine.setOption({
+    tooltip: {
+      trigger: "axis",
+      confine: true,
+      padding: [6, 0, 4, 0],
+      formatter: function (params) {
+        if (!params.length) return "";
+        const i = params[0].dataIndex;
+        const label = series.labels[i];
+        let html = `<div style="font-weight:bold;margin-bottom:6px;font-size:12px;padding:0 10px;">${label}</div>`;
+
+        // 当前行 = 选中的数据；追加 mzc 对比行（值 / 涨幅）
+        const dayCols = [
+          { label: selLabel, arr: selArrs, isCur: true }
+        ];
+        if (cmpArrs) dayCols.push({ label: "mzc", arr: cmpArrs, isCur: false });
+
+        const deltaFor = (arr, idx) => {
+          const cur = arr[idx];
+          if (cur === null || cur === undefined) return null;
+          for (let j = idx - 1; j >= 0; j--) {
+            if (arr[j] !== null && arr[j] !== undefined) return cur - arr[j];
+          }
+          return null;
+        };
+
+        const fmtDelta = (d) => {
+          if (d === null || d === undefined || isNaN(d)) return { text: "-", color: "#999" };
+          return {
+            text: (d > 0 ? "+" : "") + d.toFixed(2),
+            color: d > 0 ? "#ea3690" : "#999"
+          };
+        };
+
+        // 依据图表实际宽度自适应：悬浮块与图表同宽，左右留白一致
+        const cw = chartLine.getWidth();
+        const n = LINE_FIELDS.length;
+        const dateW = lineTab === "daily" ? (cw < 420 ? 32 : cw < 640 ? 44 : 52) : (cw < 420 ? 50 : cw < 640 ? 62 : 78);
+        const padX = 10, mrGap = 8;
+        const blockW = Math.max(220, Math.floor(cw - 2 * padX));
+        const inner = blockW - 2 * padX - dateW - mrGap;
+        // 列宽：日期与数据间距 8px，剩余宽度由四个分数列平分，总分保留原值小数
+        const gapW = 4;
+        const gapTotal = (n - 1) * gapW;
+        const colW = Array(n).fill(Math.max(56, Math.floor((inner - gapTotal) / n)));
+        const fontSize = cw < 480 ? 9 : 12;
+        const headSize = cw < 480 ? 8 : 11;
+        const dotSize = cw < 480 ? 4 : 7;
+        const rowStyle = `display:flex;align-items:center;box-sizing:border-box;width:${blockW}px;padding:0 ${padX}px;`;
+
+        // 表头：指标名称（带彩色圆点），列宽等分平分
+        const colSpan = (f, ci) =>
+          `<span style="width:${colW[ci]}px;text-align:right;white-space:nowrap;${ci > 0 ? `margin-left:${gapW}px;` : ""}">`
+          + `<span style="display:inline-block;width:${dotSize}px;height:${dotSize}px;border-radius:50%;background:${f.color};margin-right:2px;"></span>`
+          + `<span>${f.label}</span></span>`;
+        html += `<div style="${rowStyle}line-height:16px;font-size:${headSize}px;">`
+          + `<span style="width:${dateW}px;color:#bbb;margin-right:8px;">日期</span>`
+          + LINE_FIELDS.map((f, ci) => colSpan(f, ci)).join("")
+          + `</div>`;
+
+        // 单行：无分隔线
+        [...dayCols].forEach((col) => {
+          const isToday = col.isCur;
+          const cells = LINE_FIELDS.map((f, ci) => {
+            const arr = col.arr[f.key];
+            const v = arr ? arr[i] : null;
+            const has = v !== null && v !== undefined;
+            const d = has ? deltaFor(arr, i) : null;
+            const fd = fmtDelta(d);
+            const dColor = (d !== null && d !== undefined && !isNaN(d) && d > 0)
+              ? (isToday ? "#ea3690" : "#fa8c16")
+              : "#999";
+            const gapHtml = ci > 0 ? `margin-left:${gapW}px;` : "";
+            return `<span style="width:${colW[ci]}px;text-align:right;white-space:nowrap;font-size:${fontSize}px;overflow:hidden;${gapHtml}">`
+              + `${has ? v : "-"} / `
+              + `<span style="color:${dColor};">${fd.text}</span></span>`;
+          }).join("");
+          html += `<div style="${rowStyle}line-height:17px;">`
+            + `<span style="width:${dateW}px;margin-right:8px;color:${isToday ? "#ea3690" : "#888"};font-weight:${isToday ? "bold" : "normal"};font-size:${headSize}px;">`
+            + `${col.label}</span>`
+            + cells
+            + `</div>`;
+        });
+
+        return html;
+      }
+    },
+    grid: { left: "2%", right: "5%", bottom: "14%", top: "8%", containLabel: true },
+    xAxis: {
+      type: "category",
+      boundaryGap: false,
+      data: series.axisLabels,
+      axisLabel: {
+        interval: lineTab === "daily" ? 3 : lineTab === "weeklyDaily" ? 2 : 0,
+        fontSize: 10,
+        color: "#888",
+        rotate: 45,
+        formatter: function (value) {
+          return (lineTab === "weeklyDaily" && value === "次日00:15") ? "次日" : (value || "");
+        }
+      },
+      axisLine: { lineStyle: { color: "#f0d6e4" } }
+    },
+    yAxis: {
+      type: "value",
+      min: yMin,
+      max: 100,
+      interval: yInterval,
+      axisLabel: { fontSize: 10, color: "#888" },
+      axisLine: { lineStyle: { color: "#f0d6e4" } },
+      splitLine: { lineStyle: { color: "#faf0f6" } }
+    },
+    series: seriesOpt
+  }, true);
+  chartLine.resize();
+}
+
+function hourDiffArr(vals, dp = 2) {
+  // 增幅为每小时的增幅：与上一有效取值之差（非累计）
+  const out = [];
+  let prev = null;
+  (vals || []).forEach((v, i) => {
+    if (v === null || v === undefined || isNaN(v)) { out.push(null); return; }
+    out.push(prev === null ? null : +(v - prev).toFixed(dp));
+    prev = v;
+  });
+  return out;
+}
+
+// —— 日榜增幅图：查看日期选择器（默认今日，最早 2026-11-16），只显示选中日曲线 ——
+let deltaCompareKey = null;
+
+function renderDeltaChart() {
+  const series = dailySeries();
+  const legendEl = document.getElementById("deltaLegend");
+  const color = DELTA_COLORS[deltaDim];
+
+  const input = document.getElementById("deltaCompareDate");
+
+  // 可选日期集合：全部历史日 + 今日（不早于 2026-11-16）
+  const availKeys = [
+    ...series.allPrevDays.filter(d => d.key >= EARLIEST_DATE_KEY).map(d => d.key),
+    series.todayKey
+  ].filter(Boolean);
+
+  // 默认今日；无效选择时回落
+  if (!deltaCompareKey || !availKeys.includes(deltaCompareKey)) {
+    deltaCompareKey = series.todayKey || (availKeys[availKeys.length - 1] || null);
+  }
+
+  if (input) {
+    input.min = EARLIEST_DATE_KEY;
+    input.max = series.todayKey || "";
+    if (deltaCompareKey) input.value = deltaCompareKey;
+  }
+
+  // 选中日的每小时增幅曲线
+  let selArr = null;
+  let selLabel = "";
+  if (deltaCompareKey === series.todayKey) {
+    selArr = hourDiffArr(series.data[deltaDim]);
+    selLabel = "今日";
+  } else {
+    const selDay = series.allPrevDays.find(d => d.key === deltaCompareKey) || null;
+    selArr = selDay ? hourDiffArr(selDay.data[deltaDim]) : null;
+    selLabel = selDay ? shortDate(selDay.key) : "";
+  }
+
+  // mzc 对比：同维度增幅曲线（mzc_daily 按天数偏移对齐）
+  const cmpBase = mzcDailyCmpData(deltaCompareKey, series.labels);
+  const cmpArr = cmpBase ? hourDiffArr(cmpBase[deltaDim]) : null;
+  const cmpColor = MZC_CMP_COLORS[deltaDim];
+
+  if (legendEl) {
+    legendEl.innerHTML = (selLabel
+      ? `<span class="item"><span class="dot" style="background:${color}"></span>${selLabel}</span>`
+      : "")
+      + (cmpArr ? `<span class="item"><span class="dot" style="background:${cmpColor}"></span>mzc 同期</span>` : "");
+  }
+
+  if (!chartDelta) chartDelta = echarts.init(document.getElementById("chartDelta"));
+
+  const seriesOpt = [{
+    name: selLabel || "增幅",
+    type: "line",
+    data: selArr || [],
+    smooth: false,
+    symbol: "circle",
+    symbolSize: 3,
+    connectNulls: false,
+    itemStyle: { color: color },
+    lineStyle: { width: 2, color: color },
+    emphasis: { focus: "series" }
+  }];
+  if (cmpArr) {
+    seriesOpt.push({
+      name: "mzc 同期",
+      type: "line",
+      data: cmpArr,
+      smooth: false,
+      symbol: "circle",
+      symbolSize: 2,
+      connectNulls: false,
+      itemStyle: { color: cmpColor },
+      lineStyle: { width: 1, color: cmpColor },
+      emphasis: { focus: "series" }
+    });
+  }
+
+  // 纵轴按所选日期的最大增幅定轴，切日期随数据变化（含对比曲线）
+  const yAxisCfg = deltaYAxis([selArr || [], cmpArr || []]);
+
+  chartDelta.setOption({
+    tooltip: {
+      trigger: "axis",
+      confine: true,
+      formatter: function (params) {
+        if (!params.length) return "";
+        const i = params[0].dataIndex;
+        let html = `<div style="font-weight:bold;margin-bottom:6px;font-size:12px;">${series.labels[i]}</div>`;
+        params.slice().reverse().forEach(p => {
+          const v = p.value;
+          if (v === null || v === undefined || isNaN(v)) return;
+          const txt = (v > 0 ? "+" : "") + (+v).toFixed(2);
+          const c = v > 0 ? "#ea3690" : (v < 0 ? "#27ae60" : "#999");
+          html += `<div style="display:flex;align-items:center;gap:10px;min-width:150px;line-height:20px;font-size:12px;">`
+            + `<span>${p.marker}</span>`
+            + `<span>${p.seriesName}</span>`
+            + `<span style="margin-left:auto;font-weight:bold;color:${c};">${txt}</span>`
+            + `</div>`;
+        });
+        return html;
+      }
+    },
+    grid: { left: "2%", right: "5%", bottom: "14%", top: "8%", containLabel: true },
+    xAxis: {
+      type: "category",
+      boundaryGap: false,
+      data: series.axisLabels,
+      axisLabel: {
+        interval: 3,
+        fontSize: 10,
+        color: "#888",
+        rotate: 45,
+        formatter: function (value) { return value || ""; }
+      },
+      axisLine: { lineStyle: { color: "#f0d6e4" } }
+    },
+    yAxis: {
+      type: "value",
+      ...yAxisCfg,
+      axisLabel: {
+        fontSize: 10,
+        color: "#888",
+        // 固定标签宽度，数据变化时纵轴与图表左边界不再移动
+        width: 30,
+        overflow: "truncate",
+        formatter: function (v) { return (v > 0 ? "+" : "") + v; }
+      },
+      axisLine: { lineStyle: { color: "#f0d6e4" } },
+      splitLine: { lineStyle: { color: "#faf0f6" } }
+    },
+    series: seriesOpt
+  }, true);
+  chartDelta.resize();
+}
+
+// 增幅图表共用 y 轴：最低 0、最大值自适应、固定等间距刻度；maxCap 可选上限（超出部分不展示）
+function deltaYAxis(arrs, maxCap) {
+  let maxV = 0;
+  arrs.forEach(arr => arr.forEach(v => {
+    if (v !== null && v !== undefined && !isNaN(v) && v > maxV) maxV = v;
+  }));
+  if (typeof maxCap === "number") maxV = Math.min(maxV, maxCap);
+  let interval, yMax;
+  if (maxV <= 0) {
+    interval = 1; yMax = 5;
+  } else {
+    // 增幅通常很小，补充小数档位，避免微小涨幅刻度过粗
+    const raw = maxV * 1.05;
+    interval = 0.01;
+    for (const c of [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20]) {
+      interval = c;
+      if (Math.ceil(raw / c) <= 6) break;
+    }
+    yMax = Math.ceil(raw / interval) * interval;
+  }
+  if (typeof maxCap === "number" && yMax > maxCap) yMax = maxCap;
+  return { min: 0, max: yMax, interval: interval };
+}
+
+// —— 周榜增幅：数据取周榜（weekly.csv），每条曲线窗口为当天 00:25 → 次日 00:15，每小时取一个点；
+// 增幅为与上一小时点之差（非累计）。返回全部可用日期曲线，供日期选择器使用 ——
+function deltaWeekSeries() {
+  const groups = new Map(), closePool = new Map();
+  for (const r of weeklyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    const tod = dt.getHours() * 60 + dt.getMinutes();
+    if (tod <= 15) {
+      const k = dateKey(dt);
+      if (!closePool.has(k)) closePool.set(k, []);
+      closePool.get(k).push({ dt, r });
+    } else {
+      const k = dateKey(dt);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ dt, r });
+    }
+  }
+  const allKeys = [...groups.keys()].sort();
+  const p2 = n => String(n).padStart(2, "0");
+
+  function addDay(k) {
+    const [y, mo, d] = k.split("-").map(Number);
+    return dateKey(new Date(y, mo - 1, d + 1));
+  }
+
+  function curveOfDay(k) {
+    const pts = (groups.get(k) || []).map(({ dt, r }) => ({ dt, r, closing: false }));
+    pts.sort((a, b) => a.dt - b.dt);
+    const pool = closePool.get(addDay(k)) || [];
+    let closePt = null;
+    for (const { dt, r } of pool) {
+      if (!closePt || dt > closePt.dt) closePt = { dt, r }; // 取最晚一次（如 00:15）
+    }
+    if (closePt) pts.push({ dt: closePt.dt, r: closePt.r, closing: true });
+    const hourly = [];
+    let lastHour = -1;
+    for (const p of pts) {
+      if (p.closing) { hourly.push(p); continue; }
+      const h = p.dt.getHours();
+      if (h !== lastHour) { hourly.push(p); lastHour = h; }
+    }
+    return hourly;
+  }
+
+  // 固定时间轴：每日 00:25 → 次日 00:15，每小时一个点（所有日期共用，顺序不变）
+  const axis = [], labels = [];
+  for (let h = 0; h <= 23; h++) {
+    axis.push(`${p2(h)}:25`);
+    labels.push(`${p2(h)}:25`);
+  }
+  axis.push("次日00:15");
+  labels.push("次日00:15");
+  const slotIdx = new Map(axis.map((lab, i) => [lab, i]));
+
+  const raw = allKeys.map(k => ({ key: k, pts: curveOfDay(k) }));
+  // 点位按小时归到标准轴（如 :36 采样点也归到该小时的 :25 位），收尾点对应 次日00:15
+  const slotOf = p => p.closing
+    ? `次日${p2(p.dt.getHours())}:${p2(p.dt.getMinutes())}`
+    : `${p2(p.dt.getHours())}:25`;
+
+  const curves = raw.map(({ key, pts }) => {
+    const vals = new Array(axis.length).fill(null);
+    pts.forEach(p => {
+      const idx = slotIdx.get(slotOf(p));
+      if (idx === undefined) return;
+      const v = deltaDimWeek === "综合得分" ? weekScoreVal(p.r) : parseFloat(p.r[deltaDimWeek]);
+      if (!isNaN(v)) vals[idx] = v;
+    });
+    return { key, arr: hourDiffArr(vals, deltaDimWeek === "综合得分" ? 5 : 2) };
+  });
+
+  return {
+    axis, labels, curves,
+    todayKey: allKeys.length ? allKeys[allKeys.length - 1] : null,
+    yestKey: allKeys.length > 1 ? allKeys[allKeys.length - 2] : null,
+    allKeys
+  };
+}
+
+let deltaWeekCompareKey = null;
+
+function renderDeltaWeekChart() {
+  const series = deltaWeekSeries();
+  const legendEl = document.getElementById("deltaWeekLegend");
+  const color = DELTA_COLORS[deltaDimWeek];
+  const input = document.getElementById("deltaWeekCompareDate");
+
+  // 可选日期集合：全部日期（含今日），不早于 2026-11-16
+  const availKeys = (series.allKeys || []).filter(k => k >= EARLIEST_DATE_KEY);
+
+  // 默认今日；无效选择时回落
+  if (!deltaWeekCompareKey || !availKeys.includes(deltaWeekCompareKey)) {
+    deltaWeekCompareKey = series.todayKey || (availKeys[availKeys.length - 1] || null);
+  }
+
+  const selCurve = series.curves.find(c => c.key === deltaWeekCompareKey) || null;
+  const selLabel = selCurve ? (selCurve.key === series.todayKey ? "今日" : shortDate(selCurve.key)) : "";
+
+  if (input) {
+    input.min = EARLIEST_DATE_KEY;
+    input.max = series.todayKey || "";
+    if (deltaWeekCompareKey) input.value = deltaWeekCompareKey;
+  }
+
+  // mzc 对比：mzc_weekly 按天数偏移对齐的增幅曲线
+  const cmpArr = mzcWeekDeltaArr(series.axis, deltaWeekCompareKey);
+  const cmpColor = MZC_CMP_COLORS[deltaDimWeek];
+
+  if (legendEl) {
+    legendEl.innerHTML = (selLabel
+      ? `<span class="item"><span class="dot" style="background:${color}"></span>${selLabel}</span>`
+      : "")
+      + (cmpArr ? `<span class="item"><span class="dot" style="background:${cmpColor}"></span>mzc 同期</span>` : "");
+  }
+
+  if (!chartDeltaWeek) chartDeltaWeek = echarts.init(document.getElementById("chartDeltaWeek"));
+
+  const seriesOpt = [{
+    name: selLabel || "增幅",
+    type: "line",
+    data: selCurve ? selCurve.arr : [],
+    smooth: false,
+    symbol: "circle",
+    symbolSize: 3,
+    connectNulls: true,
+    itemStyle: { color: color },
+    lineStyle: { width: 2, color: color },
+    emphasis: { focus: "series" }
+  }];
+  if (cmpArr) {
+    seriesOpt.push({
+      name: "mzc 同期",
+      type: "line",
+      data: cmpArr,
+      smooth: false,
+      symbol: "circle",
+      symbolSize: 2,
+      connectNulls: true,
+      itemStyle: { color: cmpColor },
+      lineStyle: { width: 1, color: cmpColor },
+      emphasis: { focus: "series" }
+    });
+  }
+
+  // 纵轴按所选日期的最大增幅定轴，随 tab（指标）自适应（含对比曲线）
+  const yAxisCfg = deltaYAxis([selCurve ? selCurve.arr : [], cmpArr || []]);
+
+  chartDeltaWeek.setOption({
+    tooltip: {
+      trigger: "axis",
+      confine: true,
+      formatter: function (params) {
+        if (!params.length) return "";
+        const i = params[0].dataIndex;
+        let html = `<div style="font-weight:bold;margin-bottom:6px;font-size:12px;">${series.labels[i]}</div>`;
+        params.slice().reverse().forEach(p => {
+          const v = p.value;
+          if (v === null || v === undefined || isNaN(v)) return;
+          const txt = (v > 0 ? "+" : "") + (+v).toFixed(deltaDimWeek === "综合得分" ? 5 : 2);
+          const c = v > 0 ? "#ea3690" : (v < 0 ? "#27ae60" : "#999");
+          html += `<div style="display:flex;align-items:center;gap:10px;min-width:150px;line-height:20px;font-size:12px;">`
+            + `<span>${p.marker}</span>`
+            + `<span>${p.seriesName}</span>`
+            + `<span style="margin-left:auto;font-weight:bold;color:${c};">${txt}</span>`
+            + `</div>`;
+        });
+        return html;
+      }
+    },
+    grid: { left: "2%", right: "5%", bottom: "14%", top: "8%", containLabel: true },
+    xAxis: {
+      type: "category",
+      boundaryGap: false,
+      data: series.axis,
+      axisLabel: {
+        interval: 2,
+        fontSize: 10,
+        color: "#888",
+        rotate: 45,
+        formatter: function (value) { return value === "次日00:15" ? "次日" : (value || ""); }
+      },
+      axisLine: { lineStyle: { color: "#f0d6e4" } }
+    },
+    yAxis: {
+      type: "value",
+      ...yAxisCfg,
+      axisLabel: {
+        fontSize: 10,
+        color: "#888",
+        // 固定标签宽度，数据变化时纵轴与图表左边界不再移动
+        width: 30,
+        overflow: "truncate",
+        formatter: function (v) { return (v > 0 ? "+" : "") + v; }
+      },
+      axisLine: { lineStyle: { color: "#f0d6e4" } },
+      splitLine: { lineStyle: { color: "#faf0f6" } }
+    },
+    series: seriesOpt
+  }, true);
+  chartDeltaWeek.resize();
+}
+
+document.querySelectorAll('.range-tabs[data-chart="lineRange"] .range-btn').forEach(btn => {
+  btn.addEventListener("click", function () {
+    this.parentNode.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+    this.classList.add("active");
+    lineTab = this.dataset.range;
+    renderLineChart();
+  });
+});
+// 分数趋势·日榜查看日期
+(function () {
+  const input = document.getElementById("lineCompareDate");
+  if (!input) return;
+  input.addEventListener("change", function () {
+    if (!this.value) return;
+    if (lineTab === "weeklyDaily") lineSelWeekDay = this.value;
+    else lineSelDay = this.value;
+    renderLineChart();
+  });
+})();
+// 分数趋势·周榜查看周下拉：本周常显，最早回看至 daily/weekly 最早日期所在周
+function buildLineWeekOptions() {
+  const ddl = document.getElementById("lineWeekDdl");
+  if (!ddl) return;
+  const list = ddl.querySelector(".mode-ddl-list");
+  const d = new Date().getDay();
+  const monday = new Date();
+  monday.setDate(monday.getDate() + (d === 0 ? -6 : 1 - d));
+  monday.setHours(0, 0, 0, 0);
+  const e = earliestWeekMonday();
+  const opts = [];
+  for (let o = 0; ; o--) {
+    const d0 = new Date(monday);
+    d0.setDate(d0.getDate() + o * 7);
+    if (d0 < e) break;
+    opts.push({ value: String(o), label: o === 0 ? "本周" : weekRangeLabel(d0) });
+  }
+  list.innerHTML = opts.map((opt, i) =>
+    `<div class="mode-ddl-opt${i === 0 ? " selected" : ""}" data-value="${opt.value}">${opt.label}</div>`
+  ).join("");
+  list.style.maxHeight = "260px";
+  list.style.overflowY = "auto";
+  // 保留当前选择；若已不在可选范围内则回到本周
+  const keep = opts.find(o => o.value === String(ddl.dataset.value || "0"));
+  const sel = keep || opts[0];
+  if (sel) {
+    ddl.dataset.value = sel.value;
+    ddl.querySelector(".mode-ddl-text").textContent = sel.label;
+    if (!keep) lineSelWeekOffset = parseInt(sel.value, 10) || 0;
+  }
+}
+buildLineWeekOptions();
+setupDdl("lineWeekDdl", val => {
+  const v = parseInt(val, 10);
+  if (!isNaN(v) && v <= 0) lineSelWeekOffset = v;
+  renderLineChart();
+});
+let dimsTab = "综合得分";
+let dimsWeekOffset = 0;
+function renderDimsTable() {
+  const theadRow = document.querySelector("#dims-table thead tr");
+  const tbody = document.querySelector("#dims-table tbody");
+  if (!theadRow || !tbody) return;
+  const p = n => String(n).padStart(2, "0");
+
+  const now = new Date();
+  const monday = new Date(now);
+  const day = monday.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  monday.setDate(monday.getDate() + diff + dimsWeekOffset * 7);
+  monday.setHours(0, 0, 0, 0);
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(d.getDate() + i);
+    days.push(dateKey(d));
+  }
+
+  // 表头：日期/涨幅（涨幅用每日涨幅表里周榜的「最后一条 - 第一条」）
+  const { map: perdayDeltaMap } = perDayDeltas();
+  const headDelta = k => {
+    const g = perdayDeltaMap.get(k);
+const v = g && g.daily ? g.daily[dimsTab] : null;
+    if (v === null || v === undefined || isNaN(v)) return "-";
+    if (v < 0) return "-";
+    if (v === 0) return "0.00";
+    return "+" + v.toFixed(2);
+  };
+  theadRow.innerHTML = `<th class="col-time-sticky">时间</th>`
+    + days.map(dk => `<th>${shortDate(dk)} (${headDelta(dk)})</th>`).join("");
+
+  const byDateSlot = new Map();
+  for (const r of dailyRows) {
+    const dt = parseTime(r["时间"]);
+    if (!dt) continue;
+    if (dt.getMinutes() !== 5 && !(dt.getHours() === 0 && dt.getMinutes() === 15)) continue;
+    const slot = `${p(dt.getHours())}:${p(dt.getMinutes())}`;
+    const dk = dateKey(dt);
+    if (!byDateSlot.has(dk)) byDateSlot.set(dk, new Map());
+    byDateSlot.get(dk).set(slot, r);
+  }
+
+  const slots = [];
+  for (let h = 6; h <= 23; h++) slots.push(`${p(h)}:05`);
+  slots.push("00:15");
+
+  const prevNums = new Array(days.length).fill(null);
+  tbody.innerHTML = "";
+  slots.forEach(slot => {
+    const vals = days.map((dk, idx) => {
+      let r = null;
+      if (slot === "00:15") {
+        const next = new Date(monday);
+        next.setDate(next.getDate() + idx + 1);
+        const m = byDateSlot.get(dateKey(next));
+        r = m ? m.get("00:15") : null;
+      } else {
+        const m = byDateSlot.get(dk);
+        r = m ? m.get(slot) : null;
+      }
+      const v = r ? parseFloat(r[dimsTab]) : NaN;
+      return isNaN(v) ? null : { text: r[dimsTab] || "-", num: v };
+    });
+    let max = -Infinity;
+    let min = Infinity;
+    vals.forEach(v => {
+      if (!v) return;
+      if (v.num > max) max = v.num;
+      if (v.num < min) min = v.num;
+    });
+    const dNums = vals.map((v, i) => {
+      if (!v) return null;
+      const p = prevNums[i];
+      return p === null ? null : Math.round((v.num - p) * 100) / 100;
+    });
+    const cells = vals.map((v, i) => {
+      if (!v) return `<td>-</td>`;
+      // 涨幅：与前一条（同日上一时间段）作差，06:05 用 -；当日涨幅最大者加粗高亮
+      let dHtml = '<span style="color:#999;">-</span>';
+      const d = dNums[i];
+if (d !== null && d > 0) {
+  dHtml = `<span style="color:#fa8c16;">+${d.toFixed(2)}</span>`;
+} else if (d === 0) {
+        dHtml = '<span style="color:#999;">0.00</span>';
+      }
+      prevNums[i] = v.num;
+      const hi = v.num === max ? ' style="color:#ea3690;font-weight:bold;"'
+        : (v.num === min ? ' style="color:#b0b0b0;font-weight:bold;"' : "");
+      return `<td style="color:#555;"><span${hi}>${v.text}</span><span style="color:#bbb;margin:0 3px;">/</span>${dHtml}</td>`;
+    }).join("");
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="time-cell">${slot}</td>${cells}`;
+    tbody.appendChild(tr);
+  });
+}
+
+document.querySelectorAll('#modeTabs .mode-btn').forEach(btn => {
+  btn.addEventListener("click", function () {
+    this.parentNode.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+    this.classList.add("active");
+    tableMode = this.dataset.mode;
+    renderTable();
+  });
+});
+
+function setupDdl(id, onChange) {
+  const ddl = document.getElementById(id);
+  if (!ddl) return;
+  const btn = ddl.querySelector(".mode-ddl-btn");
+  const list = ddl.querySelector(".mode-ddl-list");
+  const defaultValue = ddl.dataset.value;
+  ddl._list = list;
+  list.style.display = "none";
+  ddl._refreshActive = function () {
+    btn.classList.toggle("active", ddl.dataset.value !== defaultValue);
+  };
+  ddl._refreshActive();
+  if (btn) btn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    const wasOpen = ddl.classList.contains("open");
+    document.querySelectorAll(".mode-ddl.open").forEach(d => {
+      d.classList.remove("open");
+      if (d._list) d._list.style.display = "none";
+    });
+    if (wasOpen) return;
+    document.body.appendChild(list);
+    list.style.display = "flex";
+    const r = btn.getBoundingClientRect();
+    list.style.minWidth = r.width + "px";
+    let left = r.right + window.scrollX - list.offsetWidth;
+    const maxLeft = window.scrollX + window.innerWidth - list.offsetWidth - 8;
+    if (left > maxLeft) left = maxLeft;
+    if (left < window.scrollX + 8) left = window.scrollX + 8;
+    list.style.left = left + "px";
+    list.style.top = (r.bottom + window.scrollY + 4) + "px";
+    ddl.classList.add("open");
+  });
+  ddl.querySelectorAll(".mode-ddl-opt").forEach(opt => {
+    opt.addEventListener("click", function (e) {
+      e.stopPropagation();
+      list.querySelectorAll(".mode-ddl-opt").forEach(o => o.classList.remove("selected"));
+      this.classList.add("selected");
+      ddl.dataset.value = this.dataset.value;
+      const label = ddl.querySelector(".mode-ddl-text");
+      if (label) label.textContent = this.textContent;
+      ddl._refreshActive();
+      ddl.classList.remove("open");
+      list.style.display = "none";
+      onChange(this.dataset.value);
+    });
+  });
+}
+function buildDimsWeekOptions() {
+  const ddl = document.getElementById("dimsWeekDdl");
+  if (!ddl) return;
+  const list = ddl.querySelector(".mode-ddl-list");
+  const now = new Date();
+  const monday = new Date(now);
+  const day = monday.getDay();
+  monday.setDate(monday.getDate() + (day === 0 ? -6 : 1 - day));
+  monday.setHours(0, 0, 0, 0);
+
+  // 以 daily 数据的最早日期所在周的周一为最早可选周；无数据时回退当天日期
+  let earliest = null;
+  for (const r of dailyRows) {
+    const dt = parseTime(r["时间"]);
+    if (dt && (!earliest || dt < earliest)) earliest = dt;
+  }
+  if (!earliest) {
+    earliest = new Date();
+    earliest.setHours(0, 0, 0, 0);
+  }
+  const eDay = earliest.getDay();
+  earliest.setDate(earliest.getDate() + (eDay === 0 ? -6 : 1 - eDay));
+  earliest.setHours(0, 0, 0, 0);
+
+  // 从当前周往前推，直到不早于 earliest
+  const opts = [];
+  for (let o = 0; ; o--) {
+    const d0 = new Date(monday);
+    d0.setDate(d0.getDate() + o * 7);
+    if (d0 < earliest) break;
+    const d1 = new Date(d0);
+    d1.setDate(d1.getDate() + 6);
+    opts.push({ value: String(o), label: `${shortDate(dateKey(d0))}-${shortDate(dateKey(d1))}` });
+  }
+
+  list.innerHTML = opts.map((opt, i) =>
+    `<div class="mode-ddl-opt${i === 0 ? " selected" : ""}" data-value="${opt.value}">${opt.label}</div>`
+  ).join("");
+  // 保留当前选择；若已不在可选范围内则回到本周
+  const keep = opts.find(o => o.value === String(ddl.dataset.value || "0"));
+  const sel = keep || opts[0];
+  ddl.dataset.value = sel.value;
+  ddl.querySelector(".mode-ddl-text").textContent = sel.label;
+  ddl._weekOpts = opts;
+  if (!keep) dimsWeekOffset = parseInt(sel.value, 10) || 0;
+
+  // 周数变多，下拉列表加最大高度 + 滚动
+  list.style.maxHeight = "260px";
+  list.style.overflowY = "auto";
+}
+buildDimsWeekOptions();
+setupDdl("dimsWeekDdl", val => {
+  dimsWeekOffset = parseInt(val, 10) || 0;
+  renderDimsTable();
+});
+setupDdl("dimsDimDdl", val => {
+  dimsTab = val;
+  renderDimsTable();
+});
+function closeAllDdlPopups() {
+  document.querySelectorAll(".mode-ddl.open").forEach(d => {
+    d.classList.remove("open");
+    if (d._list) d._list.style.display = "none";
+  });
+}
+window.addEventListener("scroll", closeAllDdlPopups, true);
+window.addEventListener("resize", closeAllDdlPopups);
+document.addEventListener("click", closeAllDdlPopups);
+
+document.querySelectorAll('#deltaDimTabs .range-btn').forEach(btn => {
+  btn.addEventListener("click", function () {
+    this.parentNode.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+    this.classList.add("active");
+    deltaDim = this.dataset.dim;
+    renderDeltaChart();
+  });
+});
+
+document.querySelectorAll('#deltaDimWeekTabs .range-btn').forEach(btn => {
+  btn.addEventListener("click", function () {
+    this.parentNode.querySelectorAll(".range-btn").forEach(b => b.classList.remove("active"));
+    this.classList.add("active");
+    deltaDimWeek = this.dataset.dim;
+    renderDeltaWeekChart();
+  });
+});
+
+// 日期选择器事件
+(function () {
+  const input = document.getElementById("deltaCompareDate");
+  if (!input) return;
+  input.addEventListener("change", function () {
+    if (!this.value) return;
+    deltaCompareKey = this.value;
+    renderDeltaChart();
+  });
+})();
+(function () {
+  const input = document.getElementById("deltaWeekCompareDate");
+  if (!input) return;
+  input.addEventListener("change", function () {
+    if (!this.value) return;
+    deltaWeekCompareKey = this.value;
+    renderDeltaWeekChart();
+  });
+})();
+
+function exportName(card) {
+  let base = "";
+  const t = card.querySelector(".title");
+  if (t) base = t.textContent.split("·")[0].trim();
+  const act = card.querySelector(".range-btn.active, .mode-btn.active");
+  if (act) {
+    if (act.dataset.range) base += "-" + (act.dataset.range === "daily" ? "日榜" : "周榜");
+    else if (act.textContent) base += "-" + act.textContent;
+  } else {
+    card.querySelectorAll(".mode-ddl").forEach(ddl => {
+      if (ddl.id === "dimsWeekDdl" && (ddl.dataset.value || "0") === "0") return;
+      const label = ddl.querySelector(".mode-ddl-text");
+      if (label && label.textContent) base += "-" + label.textContent.trim();
+    });
+  }
+  const p = n => String(n).padStart(2, "0");
+  const now = new Date();
+  return `${base}-${now.getMonth() + 1}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}`;
+}
+
+document.querySelectorAll(".export-btn").forEach(btn => {
+  btn.addEventListener("click", function () {
+    if (typeof html2canvas !== "function") return;
+    const card = this.closest(".card");
+    if (!card) return;
+    this.disabled = true;
+    html2canvas(card, { backgroundColor: "#ffffff", scale: 2 }).then(canvas => {
+      const a = document.createElement("a");
+      a.download = exportName(card) + ".png";
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    }).catch(() => {}).finally(() => {
+      this.disabled = false;
+    });
+  });
+});
+
+async function load() {
+  // 文件缺失（404 等）时返回空串，避免把错误页当数据解析
+  const getText = u => fetch(u).then(r => r.ok ? r.text() : "").catch(() => "");
+  const [d, w, wb, h, md, mw, mc] = await Promise.all([
+    getText(DAILY_CSV), getText(WEEKLY_CSV), getText(WEIBO_CSV),
+    getText(HOURLY_CSV), getText(MZC_DAILY_CSV), getText(MZC_WEEKLY_CSV),
+    getText(MZC_COMBINED_CSV)
+  ]);
+  dailyRows = d ? parseCSV(d) : [];
+  weeklyRows = w ? parseCSV(w) : [];
+  weiboRows = wb ? parseCSV(wb) : [];
+  hourlyRows = h ? parseCSV(h) : [];
+  mzcDailyRows = md ? parseCSV(md) : [];
+  mzcWeeklyRows = mw ? parseCSV(mw) : [];
+  mzcCombinedRows = mc ? parseCSV(mc) : [];
+
+  const all = [...dailyRows, ...weeklyRows, ...weiboRows, ...hourlyRows]
+    .map(r => parseTime(r["时间"]))
+    .filter(Boolean)
+    .sort((a, b) => b - a);
+  document.getElementById("update-time").textContent =
+    all.length ? `最近更新：${fmtTime(all[0])}` : "暂无数据";
+
+  // 最早可选日期/周随 daily/weekly 数据自适应
+  EARLIEST_DATE_KEY = earliestDateKey();
+  document.querySelectorAll('input.delta-date[type="date"]').forEach(i => { i.min = EARLIEST_DATE_KEY; });
+  buildDimsWeekOptions();
+  buildLineWeekOptions();
+  renderHeadlineDeltas();
+  renderTable();
+  renderDimsTable();
+  renderLineChart();
+  renderDeltaChart();
+  renderDeltaWeekChart();
+}
+load();
+
+let resizeTimer;
+window.addEventListener("resize", function () {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function () {
+    if (chartLine) chartLine.resize();
+    if (chartDelta) chartDelta.resize();
+    if (chartDeltaWeek) chartDeltaWeek.resize();
+  }, 200);
+});
+</script>
+</body>
+</html>
