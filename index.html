@@ -465,15 +465,15 @@ const MZC_COMBINED_CSV = "mzc_combined_06.csv";
 const ZZM_DAILY_CSV = "zzm_daily.csv";
 const ZZM_WEEKLY_CSV = "zzm_weekly.csv";
 const ZZM_COMBINED_CSV = "zzm_combined_06.csv";
-const MZC_CMP_COLORS = { "播放热度": "#d6befe", "畅销度": "#ffcaa5", "推荐度": "#91eeb8", "综合得分": "#ff9dce" };
-const ZZM_CMP_COLORS = { "播放热度": "#7dd3fc", "畅销度": "#fde047", "推荐度": "#a3e635", "综合得分": "#c4b5fd" };
+const MZC_CMP_COLORS = { "播放热度": "#d6befe", "畅销度": "#ffcaa5", "推荐度": "#00c853", "综合得分": "#ff9dce" };
+const ZZM_CMP_COLORS = { "播放热度": "#ebdfff", "畅销度": "#ffe4d2", "推荐度": "#91eeb8", "综合得分": "#ffd0e8" };
 const WEIBO_FIELDS = ["阅读量", "讨论量", "互动量", "原创量"];
 const METRICS = ["综合得分", "播放热度", "畅销度", "推荐度"];
 const LINE_FIELDS = [
   { key: "综合得分", label: "总分", color: "#ea3690" },
   { key: "播放热度", label: "播放热度", color: "#7c3aed" },
   { key: "畅销度", label: "畅销度", color: "#f97316" },
-  { key: "推荐度", label: "推荐度", color: "#00c853" }
+  { key: "推荐度", label: "推荐度", color: "#059943" }
 ];
 const TABLE_FIELDS = [
   { key: "综合得分", changeKey: "涨幅" },
@@ -482,7 +482,7 @@ const TABLE_FIELDS = [
   { key: "推荐度", changeKey: "推荐度涨幅" }
 ];
 const DELTA_DIMS = ["播放热度", "畅销度", "推荐度"];
-const DELTA_COLORS = { "播放热度": "#7c3aed", "畅销度": "#f97316", "推荐度": "#00c853", "综合得分": "#ea3690" };
+const DELTA_COLORS = { "播放热度": "#7c3aed", "畅销度": "#f97316", "推荐度": "#059943", "综合得分": "#ea3690" };
 const DELTA_YEST_COLORS = { "播放热度": "#d6befe", "畅销度": "#ffcaa5", "推荐度": "#91eeb8", "综合得分": "#ff9dce" };
 let EARLIEST_DATE_KEY = "2026-11-16";
 // 从 daily/weekly 数据中取最早日期；无数据时回退当天日期
